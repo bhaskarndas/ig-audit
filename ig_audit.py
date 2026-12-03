@@ -11,8 +11,9 @@ Usage:
     python3 ig_audit.py YYYY-MM          # audits a specific month
     python3 ig_audit.py --refresh-token  # extend every handle's token by 60 days
 
-Auth: one long-lived Instagram User token per handle (Instagram/Unified login,
-no Facebook Page needed). Set IG_TOKEN_<NAME>=... in .env for each handle.
+Auth (see .env.example), either:
+  A) Facebook login: one shared IG_TOKEN + IG_ID_<NAME> per handle, IG_API_HOST=graph.facebook.com
+  B) Instagram login: IG_TOKEN_<NAME> per handle, IG_API_HOST=graph.instagram.com
 
 Setup: copy .env.example to .env and fill it in (see README.md).
 Requires: Python 3.9+, `pip install requests`
@@ -54,21 +55,28 @@ def get(path, token, **params):
 
 
 def refresh_tokens(env):
-    """Refresh each long-lived Instagram User token for another 60 days."""
-    host = env.get("IG_API_HOST", "graph.instagram.com")
+    """Extend tokens by ~60 days (Facebook: fb_exchange_token; Instagram: ig_refresh_token)."""
+    host = env.get("IG_API_HOST", "graph.facebook.com")
     p = HERE / ".env"
     lines = p.read_text().splitlines()
     for i, l in enumerate(lines):
-        if l.startswith("IG_TOKEN_") and "=" in l:
-            k, tok = l.split("=", 1)
-            d = requests.get(f"https://{host}/refresh_access_token",
-                             params={"grant_type": "ig_refresh_token", "access_token": tok.strip()},
-                             timeout=30).json()
-            if "access_token" in d:
-                lines[i] = f"{k}={d['access_token']}"
-                print(f"✓ refreshed {k}")
-            else:
-                print(f"✗ {k}: {d.get('error', d)}")
+        if not (l.startswith("IG_TOKEN") and "=" in l):
+            continue
+        k, tok = l.split("=", 1)
+        if not tok.strip():
+            continue
+        if "facebook" in host:
+            d = requests.get(f"https://{host}/oauth/access_token", params={
+                "grant_type": "fb_exchange_token", "client_id": env["META_APP_ID"],
+                "client_secret": env["META_APP_SECRET"], "fb_exchange_token": tok.strip()}, timeout=30).json()
+        else:
+            d = requests.get(f"https://{host}/refresh_access_token", params={
+                "grant_type": "ig_refresh_token", "access_token": tok.strip()}, timeout=30).json()
+        if "access_token" in d:
+            lines[i] = f"{k}={d['access_token']}"
+            print(f"✓ refreshed {k}")
+        else:
+            print(f"✗ {k}: {d.get('error', d)}")
     p.write_text("\n".join(lines) + "\n")
 
 
@@ -144,7 +152,7 @@ def month_media(ig_id, token, start, end):
 
 def audit_account(ig_id, token, ym):
     start, end = month_bounds(ym)
-    profile = get(ig_id, token, fields="user_id,username,name,biography,followers_count,media_count,website")
+    profile = get(ig_id, token, fields="username,name,biography,followers_count,media_count,website")
     totals = total_value_metrics(ig_id, token, start, end, [
         "reach", "views", "accounts_engaged", "total_interactions", "likes", "comments",
         "saves", "shares", "profile_views", "profile_links_taps", "website_clicks",
@@ -177,17 +185,22 @@ def last_month():
 def main():
     global API
     env = load_env()
-    API = f"https://{env.get('IG_API_HOST', 'graph.instagram.com')}/{env.get('IG_API_VERSION', 'v24.0')}"
+    API = f"https://{env.get('IG_API_HOST', 'graph.facebook.com')}/{env.get('IG_API_VERSION', 'v24.0')}"
     if "--refresh-token" in sys.argv:
         return refresh_tokens(env)
     ym = next((a for a in sys.argv[1:] if not a.startswith("-")), last_month())
-    handles = {k[len("IG_TOKEN_"):].lower(): v for k, v in env.items() if k.startswith("IG_TOKEN_") and v}
+    shared = env.get("IG_TOKEN", "")
+    names = {k.split("_", 2)[2] for k in env if k.startswith(("IG_TOKEN_", "IG_ID_")) and env[k]}
+    handles = {}
+    for n in sorted(names):
+        tok = env.get(f"IG_TOKEN_{n}") or shared
+        handles[n.lower()] = (env.get(f"IG_ID_{n}", "me"), tok)
     if not handles:
-        sys.exit("No IG_TOKEN_<NAME> entries in .env")
+        sys.exit("No IG_ID_<NAME> / IG_TOKEN_<NAME> entries in .env")
     report = {"month": ym, "accounts": []}
-    for name, token in handles.items():
+    for name, (ig_id, token) in handles.items():
         try:
-            acct = audit_account("me", token, ym)
+            acct = audit_account(ig_id, token, ym)
             acct["label"] = name
             report["accounts"].append(acct)
             print(f"✓ {name} (@{acct['username']})")

@@ -11,7 +11,8 @@ Uses Meta's current **Instagram API with Instagram / Unified login** — no Face
 1. Each handle must be a **Professional account** (Creator or Business) and **public**.
 2. developers.facebook.com → My Apps → Create App → use case **"Manage messaging & content on
    Instagram"**.
-3. Use cases → Customize → **API setup with Instagram login** (or **Unified login**, which asks you
+3. **Facebook login (Option A):** link each handle to a Facebook Page, generate a user token in Graph API Explorer, extend it, and put it plus each account ID (from `me/accounts?fields=name,instagram_business_account`) in `.env`.
+   **Instagram login (Option B):** Use cases → Customize → **API setup with Instagram login** (or **Unified login**, which asks you
    to pick a business portfolio). Add permissions `instagram_business_basic` and
    `instagram_business_manage_insights`.
 4. Under **Generate access tokens**, **Add account** for each handle, then **Generate token** next
