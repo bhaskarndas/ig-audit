@@ -4,28 +4,27 @@ Free alternative to Supermetrics, using Instagram's official Graph API.
 A monthly scheduled job runs this on the 1st, reads `reports/YYYY-MM.json`,
 and the results feed your audit sheet / report.
 
-## One-time setup (~20 minutes, you do this — it involves your Meta login)
+## One-time setup (you do this — it involves your Meta/Instagram logins)
 
-1. **Both handles must be Professional accounts** (Creator or Business), each linked to a
-   Facebook Page you manage (Instagram app → Settings → Account type and tools / Accounts Center).
-2. Go to **developers.facebook.com → My Apps → Create App** → use case
-   "Other" → type **Business**. Name it e.g. "IG Audit". This is free; the app stays in
-   Development mode, which is fine for your own accounts.
-3. In the app, **Add product → Instagram** (API setup *with Facebook login*).
-4. Open **Tools → Graph API Explorer**, pick your app, click **Generate Access Token**, and tick:
-   `instagram_basic`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement`,
-   `business_management`. Approve both Pages/Instagram accounts in the popup.
-5. Turn that short-lived token into a 60-day one: **Tools → Access Token Debugger** → paste →
-   **Extend Access Token**.
-6. In Graph API Explorer run `me/accounts?fields=name,instagram_business_account` — each
-   `instagram_business_account.id` is an Instagram account ID.
-7. `cp .env.example .env` and fill in App ID + App Secret (App settings → Basic), the long-lived
-   token and both account IDs. **Type these yourself — don't paste them into a chat.**
-8. Test: `pip3 install requests && python3 ig_audit.py YYYY-MM`
+Uses Meta's current **Instagram API with Instagram / Unified login** — no Facebook Page needed.
+
+1. Each handle must be a **Professional account** (Creator or Business) and **public**.
+2. developers.facebook.com → My Apps → Create App → use case **"Manage messaging & content on
+   Instagram"**.
+3. Use cases → Customize → **API setup with Instagram login** (or **Unified login**, which asks you
+   to pick a business portfolio). Add permissions `instagram_business_basic` and
+   `instagram_business_manage_insights`.
+4. Under **Generate access tokens**, **Add account** for each handle, then **Generate token** next
+   to each and log in as that handle. Dashboard tokens last 60 days.
+5. `cp .env.example .env` and paste each token into its `IG_TOKEN_<NAME>=` line.
+   **Type these yourself — don't paste them into a chat.**
+6. Test: `pip3 install requests && python3 ig_audit.py YYYY-MM`
+
+If Unified-login tokens are rejected on graph.instagram.com, set `IG_API_HOST=graph.facebook.com`.
 
 ## Ongoing
-- Token lasts ~60 days. The monthly task runs `--refresh-token` each time, which keeps it alive
-  as long as a run succeeds at least every 60 days.
+- Tokens last ~60 days. Run `--refresh-token` monthly (tokens must be at least 24h old) to keep
+  them alive.
 - Some metrics (follows/unfollows, demographics) only work for accounts with 100+ followers.
 
 ## Privacy

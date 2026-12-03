@@ -7,9 +7,12 @@ via the official Instagram Graph API and writes a JSON file per month:
     reports/YYYY-MM.json
 
 Usage:
-    python3 ig_audit.py              # audits LAST calendar month
-    python3 ig_audit.py YYYY-MM      # audits a specific month (must be within ~2 years)
-    python3 ig_audit.py --refresh-token   # extend the long-lived token (do every ~50 days)
+    python3 ig_audit.py                  # audits LAST calendar month
+    python3 ig_audit.py YYYY-MM          # audits a specific month
+    python3 ig_audit.py --refresh-token  # extend every handle's token by 60 days
+
+Auth: one long-lived Instagram User token per handle (Instagram/Unified login,
+no Facebook Page needed). Set IG_TOKEN_<NAME>=... in .env for each handle.
 
 Setup: copy .env.example to .env and fill it in (see README.md).
 Requires: Python 3.9+, `pip install requests`
@@ -24,7 +27,7 @@ from pathlib import Path
 import requests
 
 HERE = Path(__file__).resolve().parent
-API = "https://graph.facebook.com/v21.0"
+API = None  # set in main() from IG_API_HOST
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
@@ -50,23 +53,23 @@ def get(path, token, **params):
     return data
 
 
-def refresh_token(env):
-    """Exchange the current long-lived user token for a fresh 60-day one."""
-    d = requests.get(f"{API}/oauth/access_token", params={
-        "grant_type": "fb_exchange_token",
-        "client_id": env["META_APP_ID"],
-        "client_secret": env["META_APP_SECRET"],
-        "fb_exchange_token": env["IG_ACCESS_TOKEN"],
-    }, timeout=30).json()
-    if "access_token" not in d:
-        sys.exit(f"Token refresh failed: {d}")
+def refresh_tokens(env):
+    """Refresh each long-lived Instagram User token for another 60 days."""
+    host = env.get("IG_API_HOST", "graph.instagram.com")
     p = HERE / ".env"
-    lines = [
-        f"IG_ACCESS_TOKEN={d['access_token']}" if l.startswith("IG_ACCESS_TOKEN=") else l
-        for l in p.read_text().splitlines()
-    ]
+    lines = p.read_text().splitlines()
+    for i, l in enumerate(lines):
+        if l.startswith("IG_TOKEN_") and "=" in l:
+            k, tok = l.split("=", 1)
+            d = requests.get(f"https://{host}/refresh_access_token",
+                             params={"grant_type": "ig_refresh_token", "access_token": tok.strip()},
+                             timeout=30).json()
+            if "access_token" in d:
+                lines[i] = f"{k}={d['access_token']}"
+                print(f"✓ refreshed {k}")
+            else:
+                print(f"✗ {k}: {d.get('error', d)}")
     p.write_text("\n".join(lines) + "\n")
-    print("Token refreshed; valid for ~60 days.")
 
 
 def month_bounds(ym):
@@ -141,7 +144,7 @@ def month_media(ig_id, token, start, end):
 
 def audit_account(ig_id, token, ym):
     start, end = month_bounds(ym)
-    profile = get(ig_id, token, fields="username,name,biography,followers_count,media_count,website")
+    profile = get(ig_id, token, fields="user_id,username,name,biography,followers_count,media_count,website")
     totals = total_value_metrics(ig_id, token, start, end, [
         "reach", "views", "accounts_engaged", "total_interactions", "likes", "comments",
         "saves", "shares", "profile_views", "profile_links_taps", "website_clicks",
@@ -172,20 +175,25 @@ def last_month():
 
 
 def main():
+    global API
     env = load_env()
+    API = f"https://{env.get('IG_API_HOST', 'graph.instagram.com')}/{env.get('IG_API_VERSION', 'v24.0')}"
     if "--refresh-token" in sys.argv:
-        return refresh_token(env)
+        return refresh_tokens(env)
     ym = next((a for a in sys.argv[1:] if not a.startswith("-")), last_month())
-    token = env["IG_ACCESS_TOKEN"]
-    accounts = [a.strip() for a in env["IG_ACCOUNT_IDS"].split(",") if a.strip()]
+    handles = {k[len("IG_TOKEN_"):].lower(): v for k, v in env.items() if k.startswith("IG_TOKEN_") and v}
+    if not handles:
+        sys.exit("No IG_TOKEN_<NAME> entries in .env")
     report = {"month": ym, "accounts": []}
-    for ig_id in accounts:
+    for name, token in handles.items():
         try:
-            report["accounts"].append(audit_account(ig_id, token, ym))
-            print(f"✓ {ig_id}")
+            acct = audit_account("me", token, ym)
+            acct["label"] = name
+            report["accounts"].append(acct)
+            print(f"✓ {name} (@{acct['username']})")
         except Exception as e:  # noqa: BLE001
-            report["accounts"].append({"ig_id": ig_id, "error": str(e)})
-            print(f"✗ {ig_id}: {e}")
+            report["accounts"].append({"label": name, "error": str(e)})
+            print(f"✗ {name}: {e}")
     out = HERE / "reports" / f"{ym}.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(report, indent=2, ensure_ascii=False))
