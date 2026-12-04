@@ -29,9 +29,15 @@ async fn ask(question: String, handle: Option<String>) -> Result<String, String>
     igcore::ask(&dir(), &question, h.as_deref()).await.map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+async fn analyse() -> String {
+    igcore::analyse_now(&dir(), 90).await
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_reports, get_recommendations, ask])
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![get_reports, get_recommendations, ask, analyse])
         .run(tauri::generate_context!())
         .expect("error while running IG Growth");
 }

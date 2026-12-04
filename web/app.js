@@ -322,6 +322,49 @@ function askSetup() {
   };
 }
 
+// ---------- Reports menu + Analyse now ----------
+const SHEET_URL = 'https://claude.ai/artifact/6aCfqSCRFgWDGwuQsRKdvf';
+function openLink(url) {
+  if (!/^https:\/\//.test(url)) return;
+  if (window.__TAURI__ && window.__TAURI__.opener) window.__TAURI__.opener.openUrl(url);
+  else window.open(url, '_blank', 'noopener');
+}
+// in the desktop app, send every outside link to the browser
+document.addEventListener('click', (ev) => {
+  const a = ev.target.closest && ev.target.closest('a[href^="https://"]');
+  if (a && window.__TAURI__) { ev.preventDefault(); openLink(a.href); }
+});
+
+function reportsMenu() {
+  const list = $('#reports-list'), btn = $('#reports-btn');
+  const item = (title, sub, url) => {
+    const a = Object.assign(document.createElement('a'), { href: url, target: '_blank', rel: 'noopener' });
+    a.append(title, Object.assign(document.createElement('small'), { textContent: sub }));
+    return a;
+  };
+  const items = RECS.filter((r) => /^https:\/\//.test(r.doc || '')).map((r) => item(r.handle, 'Full analysis & 30-day plan', r.doc));
+  items.push(item('Post-by-post & monthly sheet', 'Every post scored · audit checklist', SHEET_URL));
+  list.replaceChildren(...items);
+  btn.onclick = (e) => { e.stopPropagation(); list.hidden = !list.hidden; btn.setAttribute('aria-expanded', String(!list.hidden)); };
+  document.addEventListener('click', () => { list.hidden = true; btn.setAttribute('aria-expanded', 'false'); });
+}
+
+function analyseSetup() {
+  const dlg = $('#analyse-dlg');
+  $('#analyse').onclick = () => { $('#analyse-log').textContent = ''; $('#analyse-status').textContent = ''; dlg.showModal(); };
+  $('#analyse-go').onclick = async () => {
+    const go = $('#analyse-go'); go.disabled = true; $('#analyse-status').textContent = 'Working… keep this window open';
+    let log;
+    try {
+      if (TAURI()) log = await TAURI().invoke('analyse');
+      else { const r = await fetch('/api/analyse', { method: 'POST' }); log = (await r.json()).log; }
+    } catch (e) { log = '✗ ' + (e.message || e) + (location.protocol === 'https:' ? '\n(Analyse works in the desktop app or the local server.)' : ''); }
+    $('#analyse-log').textContent = log;
+    RECS = await loadRecs(); reportsMenu(); render();
+    $('#analyse-status').textContent = 'Done — recommendations and tips updated.'; go.disabled = false;
+  };
+}
+
 (async () => {
   DATA = await load();
   DATA.months.sort((a, b) => a.month.localeCompare(b.month));
@@ -331,7 +374,7 @@ function askSetup() {
   }
   state.month = DATA.months[DATA.months.length - 1].month;
   RECS = await loadRecs();
-  controls(); render(); askSetup(); tipsSetup();
+  controls(); render(); askSetup(); tipsSetup(); reportsMenu(); analyseSetup();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
   if ('serviceWorker' in navigator && !window.__TAURI__) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

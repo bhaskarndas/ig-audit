@@ -23,6 +23,11 @@
   <div class="controls">
     <label>Month <select id="month"></select></label>
     <div class="seg" id="handles" role="tablist" aria-label="Handle"></div>
+    <button class="btn" id="analyse" type="button">⟳ Analyse now</button>
+    <div class="menu">
+      <button class="btn ghost" id="reports-btn" type="button" aria-expanded="false">📄 Reports</button>
+      <div class="menu-list" id="reports-list" hidden></div>
+    </div>
     <button class="btn" id="ask-open" type="button">✦ Ask Claude</button>
     <button class="btn ghost" id="tips-toggle" type="button" aria-pressed="true">Tips on</button>
   </div>
@@ -87,6 +92,13 @@
   <textarea id="ask-q" rows="3" placeholder="e.g. Which of my hooks keep people watching, and what should I post this week?"></textarea>
   <div class="ask-row"><button class="btn" id="ask-go" type="button">Ask</button><span class="muted" id="ask-status"></span></div>
   <div class="answer" id="ask-a"></div>
+</dialog>
+
+<dialog id="analyse-dlg">
+  <form method="dialog" class="ask-head"><h2>In-depth analysis</h2><button class="x" aria-label="Close">✕</button></form>
+  <p class="muted">Fetches the last 90 days of posts for both handles, computes every metric in Rust, then asks Claude for fresh recommendations. Takes 2–4 minutes.</p>
+  <pre class="answer" id="analyse-log"></pre>
+  <div class="ask-row"><button class="btn" id="analyse-go" type="button">Start</button><span class="muted" id="analyse-status"></span></div>
 </dialog>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>

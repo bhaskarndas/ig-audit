@@ -85,3 +85,11 @@ dialog#ask::backdrop{background:rgba(11,19,32,.45)}
 .rec-head:first-child{border-top:0;padding-top:0}
 .rec-head h3{margin:0;font-size:15px}
 .rec-head a{color:var(--royal);font-weight:600;font-size:13px;text-decoration:none}
+.menu{position:relative}
+.menu-list{position:absolute;right:0;top:calc(100% + 6px);z-index:10;min-width:280px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:6px}
+.menu-list a{display:block;padding:8px 10px;border-radius:8px;color:var(--fg);text-decoration:none;font-size:14px}
+.menu-list a:hover{background:var(--bg)}
+.menu-list small{display:block;color:var(--muted);font-size:12px}
+dialog#analyse-dlg{width:min(560px,94vw);border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);color:var(--fg);padding:18px 20px}
+dialog#analyse-dlg::backdrop{background:rgba(11,19,32,.45)}
+#analyse-log{font:13px/1.6 ui-monospace,Menlo,monospace;min-height:0}

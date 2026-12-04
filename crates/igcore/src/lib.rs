@@ -542,3 +542,81 @@ pub async fn ask(dir: &Path, question: &str, handle: Option<&str>) -> Result<Str
     }
     Ok(v["content"].as_array().into_iter().flatten().filter_map(|b| b["text"].as_str()).collect::<Vec<_>>().join("\n"))
 }
+
+// ---------------------------------------------------------------- recommendations (Claude)
+
+const RECOMMENDER: &str = "You are an Instagram growth analyst. You get one handle's computed analysis (aggregates by \
+format, topic, hook style, CTA, weekday, hour block, hashtag lift, cadence, top/bottom posts, per-post metrics). \
+Return ONLY a JSON object, no prose, with keys: summary (one sentence with the key numbers), fixes (5 strings, highest \
+impact first), keep (3-4 strings), test (3-4 new content angles), tips (6 objects {text, why}; text = one action, why = \
+the number behind it), schedule (array of {day, time, format} in IST). Every item must cite a number or a named post \
+from the data. Use medians where one viral post skews means; say 'direction only' when n<5. No generic advice.";
+
+/// Ask Claude to turn reports/deep/<user>.analysis.json into recommendations/<user>.json.
+pub async fn recommend(dir: &Path) -> Result<Vec<String>> {
+    let s = Settings::load(dir)?;
+    let key = s.get("ANTHROPIC_API_KEY").ok_or_else(|| anyhow!(
+        "Add ANTHROPIC_API_KEY=… to .env to generate recommendations automatically."))?.to_string();
+    let model = s.get("ANTHROPIC_MODEL").unwrap_or("claude-sonnet-5-5").to_string();
+    let deep = dir.join("reports").join("deep");
+    let out_dir = dir.join("recommendations");
+    fs::create_dir_all(&out_dir)?;
+    let http = reqwest::Client::new();
+    let mut done = vec![];
+    for e in fs::read_dir(&deep)?.flatten() {
+        let p = e.path();
+        let Some(name) = p.file_name().and_then(|n| n.to_str()).filter(|n| n.ends_with(".analysis.json")) else { continue };
+        let user = name.trim_end_matches(".analysis.json").to_string();
+        let mut a = read_json(&p).ok_or_else(|| anyhow!("unreadable {name}"))?;
+        // keep the request compact: per-post essentials only
+        if let Some(posts) = a.get_mut("posts").and_then(Value::as_array_mut) {
+            for q in posts.iter_mut() {
+                if let Some(o) = q.as_object_mut() {
+                    o.remove("caption");
+                    o.remove("comment_texts");
+                    o.remove("thumb_file");
+                }
+            }
+        }
+        let body = json!({"model": model, "max_tokens": 2500, "system": RECOMMENDER,
+            "messages": [{"role": "user", "content": format!("HANDLE: @{user}\nANALYSIS:\n{a}")}]});
+        let v: Value = http.post("https://api.anthropic.com/v1/messages")
+            .header("x-api-key", &key).header("anthropic-version", "2023-06-01")
+            .json(&body).send().await?.json().await?;
+        if let Some(err) = v.get("error") {
+            bail!("Claude API: {}", err["message"].as_str().unwrap_or("error"));
+        }
+        let text: String = v["content"].as_array().into_iter().flatten().filter_map(|b| b["text"].as_str()).collect();
+        let start = text.find('{').ok_or_else(|| anyhow!("no JSON in Claude's answer for @{user}"))?;
+        let end = text.rfind('}').ok_or_else(|| anyhow!("no JSON in Claude's answer for @{user}"))?;
+        let mut rec: Value = serde_json::from_str(&text[start..=end]).context("Claude's JSON didn't parse")?;
+        let path = out_dir.join(format!("{user}.json"));
+        if let Some(prev) = read_json(&path) {
+            if let Some(doc) = prev.get("doc") { rec["doc"] = doc.clone(); } // keep the link to the full written report
+        }
+        rec["handle"] = format!("@{user}").into();
+        rec["generated_at"] = Utc::now().with_timezone(&ist()).to_rfc3339().into();
+        fs::write(&path, serde_json::to_string_pretty(&rec)?)?;
+        done.push(user);
+    }
+    Ok(done)
+}
+
+/// The dashboard's "Analyse now": fresh deep pull → Rust analysis → Claude recommendations.
+/// Returns a readable log of each step.
+pub async fn analyse_now(dir: &Path, days: i64) -> String {
+    let mut log = vec![];
+    match deep(dir, days).await {
+        Ok(()) => log.push(format!("✓ Fetched the last {days} days of posts")),
+        Err(e) => { log.push(format!("✗ Fetch failed: {e}")); return log.join("\n"); }
+    }
+    match analyze::analyze(dir) {
+        Ok(()) => log.push("✓ Computed metrics, topics and per-post verdicts".into()),
+        Err(e) => { log.push(format!("✗ Analysis failed: {e}")); return log.join("\n"); }
+    }
+    match recommend(dir).await {
+        Ok(users) => log.push(format!("✓ New recommendations for {}", users.iter().map(|u| format!("@{u}")).collect::<Vec<_>>().join(", "))),
+        Err(e) => log.push(format!("• Recommendations not updated: {e}")),
+    }
+    log.join("\n")
+}

@@ -6,6 +6,8 @@
 //!   igaudit run-monthly              refresh + monthly + csv (what the 1st-of-month job runs)
 //!   igaudit deep [--days 90]         full profile/post/comment pull → reports/deep/
 //!   igaudit analyze                  compute post metrics + aggregates → reports/deep/*.analysis.json
+//!   igaudit recommend                Claude turns each analysis into recommendations/<user>.json
+//!   igaudit analyse-now              deep + analyze + recommend (what the dashboard button runs)
 //!   igaudit ask "question" [--handle meditative_urban_monk]
 //!   igaudit serve [--port 8000]      dashboard at http://localhost:8000
 //!   igaudit export                   write web/data.json for static hosting
@@ -53,6 +55,8 @@ async fn main() -> Result<()> {
             igcore::deep(&dir, days).await?;
         }
         "analyze" => igcore::analyze::analyze(&dir)?,
+        "recommend" => { for u in igcore::recommend(&dir).await? { println!("✓ recommendations/{u}.json"); } }
+        "analyse-now" => println!("{}", igcore::analyse_now(&dir, 90).await),
         "ask" => {
             let q = args.iter().skip(1).take_while(|a| !a.starts_with("--")).cloned().collect::<Vec<_>>().join(" ");
             if q.is_empty() { anyhow::bail!("usage: igaudit ask \"your question\" [--handle name]"); }
@@ -64,7 +68,7 @@ async fn main() -> Result<()> {
             println!("Wrote {} — upload the web/ folder to any static host.", out.display());
         }
         "serve" => serve(dir, flag(&args, "--port").and_then(|p| p.parse().ok()).unwrap_or(8000)).await?,
-        _ => println!("{}", include_str!("main.rs").lines().skip(2).take(11).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n")),
+        _ => println!("{}", include_str!("main.rs").lines().skip(2).take(13).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n")),
     }
     Ok(())
 }
@@ -95,12 +99,17 @@ async fn ask(State(d): State<Dir>, Json(body): Json<Value>) -> impl IntoResponse
     }
 }
 
+async fn analyse(State(d): State<Dir>) -> impl IntoResponse {
+    Json(json!({"log": igcore::analyse_now(&d, 90).await}))
+}
+
 async fn serve(dir: PathBuf, port: u16) -> Result<()> {
     let web = dir.join("web");
     let app = Router::new()
         .route("/api/reports", get(reports))
         .route("/api/recommendations", get(recommendations))
         .route("/api/ask", post(ask))
+        .route("/api/analyse", post(analyse))
         .with_state(Arc::new(dir))
         .fallback_service(ServeDir::new(web));
     let listener = tokio::net::TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], port))).await?;
