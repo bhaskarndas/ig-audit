@@ -12,3 +12,4 @@ chrono.workspace = true
 regex.workspace = true
 reqwest.workspace = true
 tokio.workspace = true
+calamine = "0.31"

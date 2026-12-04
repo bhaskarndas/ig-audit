@@ -11,6 +11,7 @@
 
 pub mod analyze;
 pub mod youtube;
+pub mod linkedin;
 
 use anyhow::{anyhow, bail, Context, Result};
 use chrono::{DateTime, Datelike, Duration, FixedOffset, NaiveDate, TimeZone, Utc};

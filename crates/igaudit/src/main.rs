@@ -11,6 +11,9 @@
 //!   igaudit ask "question" [--handle meditative_urban_monk]
 //!   igaudit youtube-login            one-time Google sign-in for your YouTube channel
 //!   igaudit youtube [YYYY-MM]        YouTube month (default: last month) → reports/youtube/YYYY-MM.json
+//!   igaudit linkedin-import          read LinkedIn analytics exports in imports/linkedin/
+//!   igaudit linkedin-login           one-time LinkedIn sign-in (needs an approved app)
+//!   igaudit linkedin [YYYY-MM]       LinkedIn month via API → reports/linkedin/YYYY-MM.json
 //!   igaudit serve [--port 8000]      dashboard at http://localhost:8000
 //!   igaudit export                   write web/data.json for static hosting
 //!
@@ -49,6 +52,12 @@ async fn main() -> Result<()> {
             let ym = args.get(1).filter(|a| !a.starts_with('-')).cloned().unwrap_or_else(igcore::last_month);
             igcore::youtube::monthly(&dir, &ym).await?;
         }
+        "linkedin-import" => { igcore::linkedin::import(&dir)?; }
+        "linkedin-login" => igcore::linkedin::login(&dir).await?,
+        "linkedin" => {
+            let ym = args.get(1).filter(|a| !a.starts_with('-')).cloned().unwrap_or_else(igcore::last_month);
+            igcore::linkedin::monthly(&dir, &ym).await?;
+        }
         "csv" => igcore::csv(&dir)?,
         "run-monthly" => {
             println!("=== {} ===", chrono_now());
@@ -59,6 +68,10 @@ async fn main() -> Result<()> {
             if igcore::youtube::configured(&dir) {
                 if let Err(e) = igcore::youtube::monthly(&dir, &igcore::last_month()).await { println!("youtube: {e}"); }
             }
+            if igcore::linkedin::configured(&dir) {
+                if let Err(e) = igcore::linkedin::monthly(&dir, &igcore::last_month()).await { println!("linkedin: {e}"); }
+            }
+            if let Err(e) = igcore::linkedin::import(&dir) { println!("linkedin import: {e}"); }
         }
         "deep" => {
             let days = flag(&args, "--days").and_then(|d| d.parse().ok()).unwrap_or(90);
@@ -78,7 +91,7 @@ async fn main() -> Result<()> {
             println!("Wrote {} — upload the web/ folder to any static host.", out.display());
         }
         "serve" => serve(dir, flag(&args, "--port").and_then(|p| p.parse().ok()).unwrap_or(8000)).await?,
-        _ => println!("{}", include_str!("main.rs").lines().skip(2).take(15).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n")),
+        _ => println!("{}", include_str!("main.rs").lines().skip(2).take(18).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n")),
     }
     Ok(())
 }
@@ -113,6 +126,10 @@ async fn youtube(State(d): State<Dir>) -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], igcore::youtube::load(&d).to_string())
 }
 
+async fn linkedin(State(d): State<Dir>) -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], igcore::linkedin::load(&d).to_string())
+}
+
 async fn analyse(State(d): State<Dir>) -> impl IntoResponse {
     Json(json!({"log": igcore::analyse_now(&d, 90).await}))
 }
@@ -125,6 +142,7 @@ async fn serve(dir: PathBuf, port: u16) -> Result<()> {
         .route("/api/ask", post(ask))
         .route("/api/analyse", post(analyse))
         .route("/api/youtube", get(youtube))
+        .route("/api/linkedin", get(linkedin))
         .with_state(Arc::new(dir))
         .fallback_service(ServeDir::new(web));
     let listener = tokio::net::TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], port))).await?;

@@ -29,7 +29,7 @@ pub fn configured(dir: &Path) -> bool {
     Settings::load(dir).map(|s| s.get("YT_REFRESH_TOKEN").is_some()).unwrap_or(false)
 }
 
-fn set_env_line(dir: &Path, key: &str, value: &str) -> Result<()> {
+pub(crate) fn set_env_line(dir: &Path, key: &str, value: &str) -> Result<()> {
     let path = dir.join(".env");
     let text = fs::read_to_string(&path).unwrap_or_default();
     let mut found = false;
@@ -51,7 +51,7 @@ fn set_env_line(dir: &Path, key: &str, value: &str) -> Result<()> {
     Ok(())
 }
 
-fn pct_encode(s: &str) -> String {
+pub(crate) fn pct_encode(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),

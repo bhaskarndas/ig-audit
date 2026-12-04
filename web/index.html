@@ -141,16 +141,39 @@
 </main>
 
 <main class="page" id="page-linkedin" hidden>
-  <div class="page-head"><h2 class="page-title">LinkedIn</h2></div>
-  <section class="card connect">
+  <div class="page-head">
+    <h2 class="page-title">LinkedIn <span class="muted" id="li-account"></span></h2>
+    <div class="controls">
+      <label id="li-acct-wrap" hidden>Account <select id="li-acct"><option value="member">My profile</option><option value="org">Company page</option></select></label>
+      <label>Month <select id="li-month"></select></label>
+    </div>
+  </div>
+  <div class="ig-body" id="li-body" hidden>
+    <section class="hero" id="li-hero"></section>
+    <section class="tiles" id="li-tiles"></section>
+    <section class="grid">
+      <article class="card wide"><h2>Daily impressions</h2><p class="muted">Impressions, engagements and new followers each day.</p><div class="chart"><canvas id="li-daily"></canvas></div></article>
+      <article class="card"><h2>Best posting days</h2><p class="muted">Average impressions by weekday.</p><div class="chart"><canvas id="li-weekday"></canvas></div></article>
+      <article class="card" id="li-demo-card"><h2>Who saw your posts</h2><p class="muted">Top audience segments.</p><ul class="insights" id="li-demo"></ul></article>
+    </section>
+    <section id="li-posts-sec"><h2 class="section-title">Top posts this month</h2><div class="posts" id="li-posts"></div></section>
+    <p class="muted" id="li-footer"></p>
+  </div>
+  <section class="card connect" id="li-connect">
     <h2>Not connected yet</h2>
-    <p>Once connected, this page shows followers, impressions, unique reach, engagement rate, reactions, comments and reposts per post, best formats (text, carousel/document, video) and best posting times, plus recommendations and tips.</p>
+    <p>This page shows impressions, members reached, engagement rate, new followers, best posting days, top posts and audience for your LinkedIn profile, and later your company page.</p>
+    <h3>Today: import LinkedIn's export</h3>
     <ol>
-      <li>Create an app at <b>developers.linkedin.com</b> and request the <b>Community Management API</b> (needed for post analytics; LinkedIn reviews this).</li>
-      <li>For a company page, link the app to the page; for your personal profile, LinkedIn's API gives fewer metrics. An export from LinkedIn's own analytics can be imported instead.</li>
-      <li>Add the access token to <code>.env</code> as <code>LI_TOKEN</code>.</li>
+      <li>On LinkedIn, open <b>Me → Posts &amp; Activity → View analytics</b> (Creator analytics), pick last month as the date range and click <b>Export</b>.</li>
+      <li>Save the <code>.xlsx</code> into <code>ig-audit/imports/linkedin/</code>.</li>
+      <li>Run <code>./target/release/igaudit linkedin-import</code> (the monthly job also does this).</li>
     </ol>
-    <p class="muted">Ask Claude in chat to add the LinkedIn connector to Creator Pulse when you're ready.</p>
+    <h3>Later: automatic via the API</h3>
+    <ol>
+      <li>Once LinkedIn approves the app for the Community Management API, put its ID and secret in <code>.env</code> as <code>LI_CLIENT_ID</code> and <code>LI_CLIENT_SECRET</code>.</li>
+      <li>Run <code>./target/release/igaudit linkedin-login</code>, then <code>./target/release/igaudit linkedin 2026-11</code>.</li>
+      <li>For your brand page later, add <code>LI_ORG_ID</code> to <code>.env</code> and sign in again.</li>
+    </ol>
   </section>
 </main>
 </div>

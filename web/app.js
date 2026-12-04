@@ -454,6 +454,88 @@ function youtube() {
   $('#yt-footer').textContent = `Data ${m.period.start} to ${m.period.end}, fetched ${new Date(m.fetched_at).toLocaleString('en-IN')} from the YouTube Analytics API.`;
 }
 
+let LI = { configured: false, months: [], org_months: [] }, liMonth = null, liAcct = 'member';
+async function loadLI() {
+  if (TAURI()) { try { return await TAURI().invoke('get_linkedin'); } catch (_) {} }
+  try { const r = await fetch('/api/linkedin', { cache: 'no-store' }); if (r.ok) return r.json(); } catch (_) {}
+  return DATA.linkedin || { configured: false, months: [], org_months: [] };
+}
+const liList = () => (liAcct === 'org' ? LI.org_months : LI.months) || [];
+const num0 = (x) => (x == null ? null : +x);
+
+function linkedin() {
+  const hasOrg = (LI.org_months || []).length > 0;
+  $('#li-acct-wrap').hidden = !hasOrg;
+  if (!hasOrg) liAcct = 'member';
+  const list = liList();
+  const has = list.length > 0;
+  $('#li-body').hidden = !has; $('#li-connect').hidden = has;
+  $('#li-month').parentElement.hidden = !has;
+  if (!has) { $('#li-account').textContent = ''; return; }
+  const as = $('#li-acct'); as.value = liAcct; as.onchange = () => { liAcct = as.value; liMonth = null; linkedin(); };
+  if (!liMonth || !list.some((m) => m.month === liMonth)) liMonth = list[list.length - 1].month;
+  const sel = $('#li-month');
+  sel.replaceChildren(...[...list].reverse().map((m) => new Option(label(m.month), m.month)));
+  sel.value = liMonth; sel.onchange = () => { liMonth = sel.value; linkedin(); };
+  const i = list.findIndex((m) => m.month === liMonth);
+  const m = list[i], prev = i > 0 ? list[i - 1] : null;
+  const t = m.totals || {}, pt = (prev && prev.totals) || {};
+  $('#li-account').textContent = '· ' + (m.account.type === 'organization' ? 'Company page' : (m.account.name || 'My profile'));
+  const b = (x) => Object.assign(document.createElement('b'), { textContent: x });
+  const hp = document.createElement('p');
+  hp.append('In ', b(label(m.month)), ', your posts got ', b(n(num0(t.impressions))), ' impressions');
+  if (t.members_reached != null) hp.append(' reaching ', b(n(num0(t.members_reached))), ' members');
+  hp.append(', with ', b(n(num0(t.engagements))), ' engagements and ', b('+' + n(num0(t.new_followers))), ' followers.');
+  const best = (m.top_posts || [])[0];
+  if (best) hp.append(' Top post: ', b(n(num0(best.impressions))), ' impressions.');
+  $('#li-hero').replaceChildren(hp);
+  const tiles = [
+    ['Followers', t.followers != null ? n(+t.followers) : '—', ''],
+    ['New followers', '+' + n(num0(t.new_followers)), delta(t.new_followers, pt.new_followers)],
+    ['Impressions', n(num0(t.impressions)), delta(t.impressions, pt.impressions)],
+    ['Members reached', t.members_reached != null ? n(+t.members_reached) : '—', delta(t.members_reached, pt.members_reached)],
+    ['Engagements', n(num0(t.engagements)), delta(t.engagements, pt.engagements)],
+    ['Engagement rate', t.engagement_rate != null ? (+t.engagement_rate).toFixed(2) + '%' : '—', 'of impressions'],
+  ];
+  if (t.reactions != null) tiles.push(['Reactions · comments · reposts', `${n(+t.reactions)} · ${n(+t.comments || 0)} · ${n(+t.reshares || 0)}`, '']);
+  $('#li-tiles').replaceChildren(...tiles.map(([l, v, d]) => {
+    const el = document.createElement('div'); el.className = 'tile';
+    el.innerHTML = '<div class="lbl"></div><div class="val"></div><div class="delta muted"></div>';
+    el.querySelector('.lbl').textContent = l; el.querySelector('.val').textContent = v;
+    if (d && d.startsWith('<span')) el.querySelector('.delta').outerHTML = d; else el.querySelector('.delta').textContent = d;
+    return el;
+  }));
+  const c = COL();
+  const days = m.daily || [];
+  chart('li-daily', { type: 'bar', data: { labels: days.map((d) => d.date.slice(5)), datasets: [
+    { type: 'bar', label: 'Impressions', data: days.map((d) => d.impressions || 0), backgroundColor: c.royal, borderRadius: 3, yAxisID: 'y' },
+    { type: 'line', label: 'Engagements', data: days.map((d) => d.engagements || 0), borderColor: c.navy, backgroundColor: c.navy, tension: 0, yAxisID: 'y1' },
+    { type: 'line', label: 'New followers', data: days.map((d) => d.new_followers || 0), borderColor: c.sky, backgroundColor: c.sky, tension: 0, yAxisID: 'y1' } ] },
+    options: { scales: { y: { title: { display: true, text: 'Impressions' } }, y1: { position: 'right', grid: { drawOnChartArea: false } } } } });
+  const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], acc = WD.map(() => [0, 0]);
+  for (const d of days) { const w = (new Date(d.date + 'T00:00:00').getDay() + 6) % 7; acc[w][0] += +d.impressions || 0; acc[w][1]++; }
+  chart('li-weekday', { type: 'bar', data: { labels: WD, datasets: [{ label: 'Avg impressions', data: acc.map(([s, k]) => (k ? Math.round(s / k) : 0)), backgroundColor: c.navy, borderRadius: 6 }] },
+    options: { plugins: { legend: { display: false } } } });
+  const demo = m.demographics || [];
+  $('#li-demo-card').hidden = !demo.length;
+  $('#li-demo').replaceChildren(...demo.slice(0, 12).map((d) => Object.assign(document.createElement('li'), { textContent: `${d.category}: ${d.value}${d.pct != null ? ' (' + (+d.pct).toFixed(0) + '%)' : ''}` })));
+  const posts = m.top_posts || [];
+  $('#li-posts-sec').hidden = !posts.length;
+  $('#li-posts').replaceChildren(...posts.slice(0, 8).map((p) => {
+    const el = document.createElement('div'); el.className = 'post';
+    el.append(Object.assign(document.createElement('span'), { className: 'tag Post', textContent: p.published || 'Post' }));
+    const nums = document.createElement('div'); nums.className = 'nums';
+    const rate = p.impressions ? ((p.engagements || 0) / p.impressions * 100).toFixed(1) + '%' : '—';
+    for (const [k, val] of [['Impressions', n(num0(p.impressions))], ['Engagements', n(num0(p.engagements))], ['Rate', rate]]) {
+      const sp = document.createElement('span'); sp.append(k + ' ', Object.assign(document.createElement('b'), { textContent: val })); nums.append(sp);
+    }
+    el.append(nums);
+    if (/^https:\/\/(www\.)?linkedin\.com\//.test(p.url || '')) el.append(Object.assign(document.createElement('a'), { href: p.url, target: '_blank', rel: 'noopener', textContent: 'Open on LinkedIn →' }));
+    return el;
+  }));
+  $('#li-footer').textContent = `Data ${m.period.start} to ${m.period.end}, ` + (m.source === 'api' ? 'from the LinkedIn API' : `imported from LinkedIn's export (${m.file || 'xlsx'})`) + `, ${new Date(m.fetched_at).toLocaleString('en-IN')}.`;
+}
+
 // ---------- pages ----------
 const PAGES = ['overview', 'instagram', 'youtube', 'linkedin'];
 let page = 'overview';
@@ -466,6 +548,7 @@ function showPage(name) {
   if (page === 'instagram' && DATA.months.length) render();
   if (page === 'overview') overview();
   if (page === 'youtube') youtube();
+  if (page === 'linkedin') linkedin();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
@@ -481,6 +564,8 @@ function overview() {
       ' accounts across ', bold(String(accts.length)), ' handles.');
     const ym = YT.months[YT.months.length - 1];
     if (ym) p.append(' YouTube: ', bold(n(ym.totals && ym.totals.views)), ' views in ', bold(label(ym.month)), '.');
+    const lm = LI.months[LI.months.length - 1];
+    if (lm) p.append(' LinkedIn: ', bold(n(+lm.totals.impressions || 0)), ' impressions in ', bold(label(lm.month)), '.');
   } else p.append('No data yet. Run Analyse now or the monthly audit to fill this in.');
   hero.replaceChildren(p);
 
@@ -505,7 +590,14 @@ function overview() {
       ['Watch hours', n(Math.round((t.estimatedMinutesWatched || 0) / 60))], ['Avg % viewed', t.averageViewPercentage != null ? (+t.averageViewPercentage).toFixed(1) + '%' : '—'],
     ], '#youtube'));
   } else cards.push(card('YouTube', 'Not connected', false, [['Subscribers, views, watch time', '—'], ['Retention, CTR, top videos', '—']], '#youtube'));
-  cards.push(card('LinkedIn', 'Not connected', false, [['Followers, impressions', '—'], ['Engagement, best formats', '—']], '#linkedin'));
+  const lm = LI.months[LI.months.length - 1];
+  if (lm) {
+    const t = lm.totals || {};
+    cards.push(card('LinkedIn · ' + (lm.account.name || 'My profile'), lm.source === 'api' ? 'Connected' : 'Imported', true, [
+      ['Followers', t.followers != null ? n(+t.followers) : '—'], ['Impressions (month)', n(+t.impressions || 0)],
+      ['New followers', '+' + n(+t.new_followers || 0)], ['Engagement rate', t.engagement_rate != null ? (+t.engagement_rate).toFixed(2) + '%' : '—'],
+    ], '#linkedin'));
+  } else cards.push(card('LinkedIn', 'Not connected', false, [['Followers, impressions', '—'], ['Engagement, best days', '—']], '#linkedin'));
   $('#ov-platforms').replaceChildren(...cards);
 
   const fixes = RECS.flatMap((r) => (r.fixes || []).slice(0, 2).map((f) => `${r.handle}: ${f}`));
@@ -518,6 +610,7 @@ function overview() {
   DATA.months.sort((a, b) => a.month.localeCompare(b.month));
   RECS = await loadRecs();
   YT = await loadYT();
+  LI = await loadLI();
   askSetup(); tipsSetup(); reportsMenu(); analyseSetup();
   if (!DATA.months.length) {
     document.querySelector('.ig-body').innerHTML = '<div class="empty">No reports yet. Run <code>./target/release/igaudit monthly</code> first.</div>';
