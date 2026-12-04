@@ -114,16 +114,29 @@
 </main>
 
 <main class="page" id="page-youtube" hidden>
-  <div class="page-head"><h2 class="page-title">YouTube</h2></div>
-  <section class="card connect">
+  <div class="page-head">
+    <h2 class="page-title">YouTube <span class="muted" id="yt-channel"></span></h2>
+    <div class="controls"><label>Month <select id="yt-month"></select></label></div>
+  </div>
+  <div class="ig-body" id="yt-body" hidden>
+    <section class="hero" id="yt-hero"></section>
+    <section class="tiles" id="yt-tiles"></section>
+    <section class="grid">
+      <article class="card wide"><h2>Daily views</h2><p class="muted">Views and subscribers gained each day.</p><div class="chart"><canvas id="yt-daily"></canvas></div></article>
+      <article class="card"><h2>Shorts vs long videos</h2><p class="muted">Average views and % watched per video.</p><div class="chart"><canvas id="yt-format"></canvas></div></article>
+      <article class="card"><h2>Where viewers came from</h2><p class="muted">Views by traffic source.</p><div class="chart"><canvas id="yt-traffic"></canvas></div></article>
+    </section>
+    <section><h2 class="section-title">Top videos this month</h2><div class="posts" id="yt-videos"></div></section>
+    <p class="muted" id="yt-footer"></p>
+  </div>
+  <section class="card connect" id="yt-connect">
     <h2>Not connected yet</h2>
     <p>Once connected, this page shows for each channel: subscribers gained and lost, views, watch time, average view duration, audience retention, click-through rate on thumbnails, Shorts vs long videos, traffic sources and your top videos, with the same Analyse now, recommendations and tips as Instagram.</p>
     <ol>
       <li>In Google Cloud Console, create a project and enable <b>YouTube Data API v3</b> and <b>YouTube Analytics API</b>.</li>
-      <li>Create an OAuth client (Desktop app) and sign in once with the Google account that owns the channel.</li>
-      <li>Add the client ID/secret and refresh token to <code>.env</code> as <code>YT_CLIENT_ID</code>, <code>YT_CLIENT_SECRET</code>, <code>YT_REFRESH_TOKEN</code>.</li>
+      <li>Create an OAuth client of type <b>Desktop app</b>; put its ID and secret in <code>.env</code> as <code>YT_CLIENT_ID</code> and <code>YT_CLIENT_SECRET</code>.</li>
+      <li>In Terminal: <code>./target/release/igaudit youtube-login</code> (sign in with the channel's Google account), then <code>./target/release/igaudit youtube 2026-11</code>.</li>
     </ol>
-    <p class="muted">Ask Claude in chat to add the YouTube connector to Creator Pulse when you're ready.</p>
   </section>
 </main>
 

@@ -30,6 +30,11 @@ async fn ask(question: String, handle: Option<String>) -> Result<String, String>
 }
 
 #[tauri::command]
+fn get_youtube() -> Value {
+    igcore::youtube::load(&dir())
+}
+
+#[tauri::command]
 async fn analyse() -> String {
     igcore::analyse_now(&dir(), 90).await
 }
@@ -37,7 +42,7 @@ async fn analyse() -> String {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_reports, get_recommendations, ask, analyse])
+        .invoke_handler(tauri::generate_handler![get_reports, get_recommendations, ask, analyse, get_youtube])
         .run(tauri::generate_context!())
         .expect("error while running Creator Pulse");
 }

@@ -375,6 +375,85 @@ function analyseSetup() {
   };
 }
 
+// ---------- YouTube ----------
+let YT = { configured: false, months: [] };
+let ytMonth = null;
+async function loadYT() {
+  if (TAURI()) { try { return await TAURI().invoke('get_youtube'); } catch (_) {} }
+  try { const r = await fetch('/api/youtube', { cache: 'no-store' }); if (r.ok) return r.json(); } catch (_) {}
+  return DATA.youtube || { configured: false, months: [] };
+}
+const hms = (s) => { s = Math.round(+s || 0); const m = Math.floor(s / 60); return m ? `${m}m ${String(s % 60).padStart(2, '0')}s` : `${s}s`; };
+const SRC = { YT_SEARCH: 'YouTube search', SUBSCRIBER: 'Subscribers', RELATED_VIDEO: 'Suggested videos', SHORTS: 'Shorts feed', EXT_URL: 'External sites', BROWSE: 'Browse / Home', NO_LINK_OTHER: 'Direct / unknown', PLAYLIST: 'Playlists', YT_CHANNEL: 'Channel page', NOTIFICATION: 'Notifications', YT_OTHER_PAGE: 'Other YouTube', END_SCREEN: 'End screens', HASHTAGS: 'Hashtags', SOUND_PAGE: 'Sound pages' };
+
+function youtube() {
+  const has = YT.months.length > 0;
+  $('#yt-body').hidden = !has; $('#yt-connect').hidden = has;
+  document.querySelector('#page-youtube .controls').hidden = !has;
+  if (!has) { $('#yt-channel').textContent = ''; return; }
+  const sel = $('#yt-month');
+  if (!ytMonth) ytMonth = YT.months[YT.months.length - 1].month;
+  sel.replaceChildren(...[...YT.months].reverse().map((m) => new Option(label(m.month), m.month)));
+  sel.value = ytMonth; sel.onchange = () => { ytMonth = sel.value; youtube(); };
+  const i = YT.months.findIndex((m) => m.month === ytMonth);
+  const m = YT.months[i], prev = i > 0 ? YT.months[i - 1] : null;
+  const t = m.totals || {}, pt = (prev && prev.totals) || {};
+  $('#yt-channel').textContent = '· ' + (m.channel.handle || m.channel.title || '');
+  const net = (+t.subscribersGained || 0) - (+t.subscribersLost || 0);
+  const vids = m.videos || [];
+  const shorts = vids.filter((v) => v.format === 'Short'), longs = vids.filter((v) => v.format === 'Long');
+  const best = vids[0];
+  const hp = document.createElement('p'); const b = (x) => Object.assign(document.createElement('b'), { textContent: x });
+  hp.append('In ', b(label(m.month)), ', your channel got ', b(n(t.views)), ' views and ', b(n(Math.round((t.estimatedMinutesWatched || 0) / 60))), ' hours watched, with ', b((net >= 0 ? '+' : '') + net), ' subscribers.');
+  if (best) hp.append(' Top video: ', b(best.title || best.video), ' (', b(n(best.views)), ' views).');
+  $('#yt-hero').replaceChildren(hp);
+  const imp = m.impressions || {};
+  const tiles = [
+    ['Subscribers', n(+m.channel.subscribers), ''],
+    ['Net subscribers', (net >= 0 ? '+' : '') + net, `${n(t.subscribersGained)} gained · ${n(t.subscribersLost)} lost`],
+    ['Views', n(t.views), delta(t.views, pt.views)],
+    ['Watch time (hours)', n(Math.round((t.estimatedMinutesWatched || 0) / 60)), delta(t.estimatedMinutesWatched, pt.estimatedMinutesWatched)],
+    ['Avg view duration', hms(t.averageViewDuration), ''],
+    ['Avg % viewed', t.averageViewPercentage != null ? (+t.averageViewPercentage).toFixed(1) + '%' : '—', ''],
+  ];
+  if (imp.videoThumbnailImpressions != null) tiles.push(['Thumbnail CTR', (+imp.videoThumbnailImpressionsClickRate).toFixed(1) + '%', n(imp.videoThumbnailImpressions) + ' impressions']);
+  tiles.push(['Likes · comments · shares', `${n(t.likes)} · ${n(t.comments)} · ${n(t.shares)}`, '']);
+  $('#yt-tiles').replaceChildren(...tiles.map(([l, v, d]) => {
+    const el = document.createElement('div'); el.className = 'tile';
+    el.innerHTML = '<div class="lbl"></div><div class="val"></div><div class="delta muted"></div>';
+    el.querySelector('.lbl').textContent = l; el.querySelector('.val').textContent = v;
+    if (d && d.startsWith('<span')) el.querySelector('.delta').outerHTML = d; else el.querySelector('.delta').textContent = d;
+    return el;
+  }));
+  const c = COL();
+  const days = m.daily || [];
+  chart('yt-daily', { type: 'bar', data: { labels: days.map((d) => d.day.slice(5)), datasets: [
+    { type: 'bar', label: 'Views', data: days.map((d) => d.views), backgroundColor: c.royal, borderRadius: 3, yAxisID: 'y' },
+    { type: 'line', label: 'Subscribers gained', data: days.map((d) => d.subscribersGained), borderColor: c.navy, backgroundColor: c.navy, tension: 0, yAxisID: 'y1' } ] },
+    options: { scales: { y: { title: { display: true, text: 'Views' } }, y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Subs gained' } } } } });
+  const avg = (xs, k) => (xs.length ? Math.round(xs.reduce((s, v) => s + (+v[k] || 0), 0) / xs.length) : 0);
+  chart('yt-format', { type: 'bar', data: { labels: [`Shorts (${shorts.length})`, `Long (${longs.length})`], datasets: [
+    { label: 'Avg views', data: [avg(shorts, 'views'), avg(longs, 'views')], backgroundColor: c.navy, borderRadius: 6, yAxisID: 'y' },
+    { label: 'Avg % viewed', data: [avg(shorts, 'averageViewPercentage'), avg(longs, 'averageViewPercentage')], backgroundColor: c.sky, borderRadius: 6, yAxisID: 'y1' } ] },
+    options: { scales: { y1: { position: 'right', grid: { drawOnChartArea: false }, max: 100 } } } });
+  const tr = (m.traffic_sources || []).slice(0, 8);
+  chart('yt-traffic', { type: 'bar', data: { labels: tr.map((r) => SRC[r.insightTrafficSourceType] || r.insightTrafficSourceType), datasets: [{ label: 'Views', data: tr.map((r) => r.views), backgroundColor: c.royal, borderRadius: 4 }] },
+    options: { indexAxis: 'y', plugins: { legend: { display: false } } } });
+  $('#yt-videos').replaceChildren(...vids.slice(0, 8).map((v) => {
+    const el = document.createElement('div'); el.className = 'post';
+    el.append(Object.assign(document.createElement('span'), { className: 'tag ' + (v.format === 'Short' ? 'Reel' : 'Post'), textContent: v.format === 'Short' ? 'Short' : 'Video' }));
+    el.append(Object.assign(document.createElement('p'), { className: 'cap', textContent: v.title || v.video }));
+    const nums = document.createElement('div'); nums.className = 'nums';
+    for (const [k, val] of [['Views', n(v.views)], ['Avg viewed', (+v.averageViewPercentage || 0).toFixed(0) + '%'], ['Subs', n(v.subscribersGained)]]) {
+      const sp = document.createElement('span'); sp.append(k + ' ', Object.assign(document.createElement('b'), { textContent: val })); nums.append(sp);
+    }
+    el.append(nums);
+    if (/^https:\/\//.test(v.url || '')) el.append(Object.assign(document.createElement('a'), { href: v.url, target: '_blank', rel: 'noopener', textContent: 'Open on YouTube →' }));
+    return el;
+  }));
+  $('#yt-footer').textContent = `Data ${m.period.start} to ${m.period.end}, fetched ${new Date(m.fetched_at).toLocaleString('en-IN')} from the YouTube Analytics API.`;
+}
+
 // ---------- pages ----------
 const PAGES = ['overview', 'instagram', 'youtube', 'linkedin'];
 let page = 'overview';
@@ -386,6 +465,7 @@ function showPage(name) {
   }
   if (page === 'instagram' && DATA.months.length) render();
   if (page === 'overview') overview();
+  if (page === 'youtube') youtube();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
@@ -398,7 +478,9 @@ function overview() {
   const bold = (t) => Object.assign(document.createElement('b'), { textContent: t });
   if (m) {
     p.append('In ', bold(label(m.month)), ', your Instagram reached ', bold(n(sum(accts, (a) => a.totals.reach))),
-      ' accounts across ', bold(String(accts.length)), ' handles. YouTube and LinkedIn are ready to connect.');
+      ' accounts across ', bold(String(accts.length)), ' handles.');
+    const ym = YT.months[YT.months.length - 1];
+    if (ym) p.append(' YouTube: ', bold(n(ym.totals && ym.totals.views)), ' views in ', bold(label(ym.month)), '.');
   } else p.append('No data yet. Run Analyse now or the monthly audit to fill this in.');
   hero.replaceChildren(p);
 
@@ -415,7 +497,14 @@ function overview() {
     ['Followers', n(a.followers_now)], ['Accounts reached', n(a.totals.reach)],
     ['Interactions', n(a.totals.total_interactions)], ['Engagement (of reach)', pct(engRate(a))],
   ], '#instagram'));
-  cards.push(card('YouTube', 'Not connected', false, [['Subscribers, views, watch time', '—'], ['Retention, CTR, top videos', '—']], '#youtube'));
+  const ym = YT.months[YT.months.length - 1];
+  if (ym) {
+    const t = ym.totals || {};
+    cards.push(card('YouTube · ' + (ym.channel.handle || ym.channel.title), 'Connected', true, [
+      ['Subscribers', n(+ym.channel.subscribers)], ['Views (month)', n(t.views)],
+      ['Watch hours', n(Math.round((t.estimatedMinutesWatched || 0) / 60))], ['Avg % viewed', t.averageViewPercentage != null ? (+t.averageViewPercentage).toFixed(1) + '%' : '—'],
+    ], '#youtube'));
+  } else cards.push(card('YouTube', 'Not connected', false, [['Subscribers, views, watch time', '—'], ['Retention, CTR, top videos', '—']], '#youtube'));
   cards.push(card('LinkedIn', 'Not connected', false, [['Followers, impressions', '—'], ['Engagement, best formats', '—']], '#linkedin'));
   $('#ov-platforms').replaceChildren(...cards);
 
@@ -428,6 +517,7 @@ function overview() {
   DATA = await load();
   DATA.months.sort((a, b) => a.month.localeCompare(b.month));
   RECS = await loadRecs();
+  YT = await loadYT();
   askSetup(); tipsSetup(); reportsMenu(); analyseSetup();
   if (!DATA.months.length) {
     document.querySelector('.ig-body').innerHTML = '<div class="empty">No reports yet. Run <code>./target/release/igaudit monthly</code> first.</div>';
