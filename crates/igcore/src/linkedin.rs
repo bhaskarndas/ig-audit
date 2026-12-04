@@ -27,7 +27,7 @@ use crate::youtube::{pct_encode, set_env_line};
 use crate::{ist, Settings};
 
 const REDIRECT: &str = "http://localhost:8765/linkedin";
-const MEMBER_SCOPES: &str = "openid profile r_member_postAnalytics r_member_profileAnalytics";
+const MEMBER_SCOPES: &str = "r_member_postAnalytics r_member_profileAnalytics";
 const ORG_SCOPES: &str = "r_organization_admin r_organization_social";
 
 fn out_dir(dir: &Path, org: bool) -> PathBuf {
