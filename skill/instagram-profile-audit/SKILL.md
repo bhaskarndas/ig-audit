@@ -11,7 +11,7 @@ content plan for one of the handles that the `ig-audit` project tracks.
 ## Inputs
 
 - Repo on the Mac: `~/python_work/ig-audit` (GitHub `bhaskarndas/ig-audit`).
-- Fresh data: the user runs `python3 deep_audit.py` in Terminal. The device shell cannot reach Instagram.
+- Fresh data: the user runs `./target/release/igaudit deep` (Rust) in Terminal. The device shell cannot reach Instagram.
   It writes `reports/deep/<username>.json` and `reports/deep/<username>/thumbs/*.jpg`.
 - Monthly totals: `reports/YYYY-MM.json`. These are account-level reach and follows.
 - Optional: screenshots from the user of the profile header and the highlights row. The API
@@ -22,7 +22,7 @@ Stage the JSON files plus the profile picture and 10–15 thumbnails. Pick the t
 performers plus a spread of the rest. Look at the images yourself: visual-branding claims must come
 from what you saw.
 
-## Compute first, in code, never by eye
+## Compute first, in Rust code (igcore), never by eye
 
 For each post derive these:
 - `format`

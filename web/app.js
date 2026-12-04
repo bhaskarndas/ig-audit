@@ -318,7 +318,7 @@ function askSetup() {
   DATA = await load();
   DATA.months.sort((a, b) => a.month.localeCompare(b.month));
   if (!DATA.months.length) {
-    document.querySelector('main').innerHTML = '<div class="empty">No reports yet. Run <code>python3 ig_audit.py</code> first.</div>';
+    document.querySelector('main').innerHTML = '<div class="empty">No reports yet. Run <code>./target/release/igaudit monthly</code> first.</div>';
     return;
   }
   state.month = DATA.months[DATA.months.length - 1].month;
