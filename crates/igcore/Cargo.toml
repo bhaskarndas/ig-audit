@@ -1,0 +1,14 @@
+[package]
+name = "igcore"
+version = "0.1.0"
+edition = "2021"
+description = "Instagram Graph API audit library: monthly totals, deep pull, CSV, AI advice"
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+tokio.workspace = true

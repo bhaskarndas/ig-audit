@@ -23,6 +23,8 @@
   <div class="controls">
     <label>Month <select id="month"></select></label>
     <div class="seg" id="handles" role="tablist" aria-label="Handle"></div>
+    <button class="btn" id="ask-open" type="button">✦ Ask Claude</button>
+    <button class="btn ghost" id="tips-toggle" type="button" aria-pressed="true">Tips on</button>
   </div>
 </header>
 
@@ -59,6 +61,12 @@
     </article>
   </section>
 
+  <section class="card" id="recs-card" hidden>
+    <h2>Recommendations</h2>
+    <p class="muted" id="recs-meta"></p>
+    <div class="recs" id="recs"></div>
+  </section>
+
   <section class="card">
     <h2>What the numbers say</h2>
     <ul class="insights" id="insights"></ul>
@@ -71,6 +79,17 @@
 </main>
 
 <footer class="muted" id="footer"></footer>
+
+<dialog id="ask">
+  <form method="dialog" class="ask-head"><h2>Ask Claude about your Instagram</h2><button class="x" aria-label="Close">✕</button></form>
+  <p class="muted" id="ask-scope"></p>
+  <div class="chips" id="ask-chips"></div>
+  <textarea id="ask-q" rows="3" placeholder="e.g. Which of my hooks keep people watching, and what should I post this week?"></textarea>
+  <div class="ask-row"><button class="btn" id="ask-go" type="button">Ask</button><span class="muted" id="ask-status"></span></div>
+  <div class="answer" id="ask-a"></div>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
 <script src="app.js"></script>
 </body>
 </html>

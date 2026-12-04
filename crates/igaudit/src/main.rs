@@ -1,0 +1,108 @@
+//! igaudit — Instagram audit command-line tool and local dashboard server.
+//!
+//!   igaudit monthly [YYYY-MM]        audit one month (default: last month) → reports/YYYY-MM.json
+//!   igaudit refresh                  extend the access token(s) in .env
+//!   igaudit csv                      rebuild reports/monthly.csv and posts.csv
+//!   igaudit run-monthly              refresh + monthly + csv (what the 1st-of-month job runs)
+//!   igaudit deep [--days 90]         full profile/post/comment pull → reports/deep/
+//!   igaudit ask "question" [--handle meditative_urban_monk]
+//!   igaudit serve [--port 8000]      dashboard at http://localhost:8000
+//!   igaudit export                   write web/data.json for static hosting
+//!
+//! Run it from the ig-audit folder (or set IG_AUDIT_DIR).
+
+use anyhow::Result;
+use axum::{
+    extract::State,
+    http::{header, StatusCode},
+    response::IntoResponse,
+    routing::{get, post},
+    Json, Router,
+};
+use serde_json::{json, Value};
+use std::{env, net::SocketAddr, path::PathBuf, sync::Arc};
+use tower_http::services::ServeDir;
+
+fn flag(args: &[String], name: &str) -> Option<String> {
+    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let dir = igcore::repo_dir();
+    let cmd = args.first().map(String::as_str).unwrap_or("help");
+    match cmd {
+        "monthly" => {
+            let ym = args.get(1).filter(|a| !a.starts_with('-')).cloned().unwrap_or_else(igcore::last_month);
+            let out = igcore::monthly(&dir, &ym).await?;
+            println!("Saved {}", out.display());
+        }
+        "refresh" => igcore::refresh(&dir).await?,
+        "csv" => igcore::csv(&dir)?,
+        "run-monthly" => {
+            println!("=== {} ===", chrono_now());
+            if let Err(e) = igcore::refresh(&dir).await { println!("refresh: {e}"); }
+            let out = igcore::monthly(&dir, &igcore::last_month()).await?;
+            println!("Saved {}", out.display());
+            igcore::csv(&dir)?;
+        }
+        "deep" => {
+            let days = flag(&args, "--days").and_then(|d| d.parse().ok()).unwrap_or(90);
+            igcore::deep(&dir, days).await?;
+        }
+        "ask" => {
+            let q = args.iter().skip(1).take_while(|a| !a.starts_with("--")).cloned().collect::<Vec<_>>().join(" ");
+            if q.is_empty() { anyhow::bail!("usage: igaudit ask \"your question\" [--handle name]"); }
+            println!("{}", igcore::ask(&dir, &q, flag(&args, "--handle").as_deref()).await?);
+        }
+        "export" => {
+            let out = dir.join("web").join("data.json");
+            std::fs::write(&out, json!({"months": igcore::load_reports(&dir)["months"], "recommendations": igcore::load_recommendations(&dir)["handles"]}).to_string())?;
+            println!("Wrote {} — upload the web/ folder to any static host.", out.display());
+        }
+        "serve" => serve(dir, flag(&args, "--port").and_then(|p| p.parse().ok()).unwrap_or(8000)).await?,
+        _ => println!("{}", include_str!("main.rs").lines().skip(2).take(10).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n")),
+    }
+    Ok(())
+}
+
+fn chrono_now() -> String {
+    std::process::Command::new("date").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
+}
+
+type Dir = Arc<PathBuf>;
+
+async fn reports(State(d): State<Dir>) -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], igcore::load_reports(&d).to_string())
+}
+
+async fn recommendations(State(d): State<Dir>) -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], igcore::load_recommendations(&d).to_string())
+}
+
+async fn ask(State(d): State<Dir>, Json(body): Json<Value>) -> impl IntoResponse {
+    let q = body["question"].as_str().unwrap_or_default().trim().to_string();
+    if q.is_empty() {
+        return (StatusCode::BAD_REQUEST, Json(json!({"error": "Type a question first."})));
+    }
+    let handle = body["handle"].as_str().filter(|h| *h != "all");
+    match igcore::ask(&d, &q, handle).await {
+        Ok(a) => (StatusCode::OK, Json(json!({"answer": a}))),
+        Err(e) => (StatusCode::OK, Json(json!({"error": e.to_string()}))),
+    }
+}
+
+async fn serve(dir: PathBuf, port: u16) -> Result<()> {
+    let web = dir.join("web");
+    let app = Router::new()
+        .route("/api/reports", get(reports))
+        .route("/api/recommendations", get(recommendations))
+        .route("/api/ask", post(ask))
+        .with_state(Arc::new(dir))
+        .fallback_service(ServeDir::new(web));
+    let listener = tokio::net::TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], port))).await?;
+    println!("Instagram dashboard running at http://localhost:{port}  (Ctrl+C to stop)");
+    axum::serve(listener, app).with_graceful_shutdown(async { tokio::signal::ctrl_c().await.ok(); }).await?;
+    Ok(())
+}

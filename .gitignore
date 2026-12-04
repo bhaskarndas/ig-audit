@@ -1,9 +1,11 @@
-.env
-reports/
-__pycache__/
 *.pyc
 .DS_Store
-dashboard/target/
-web/data.json
-app/target/
+.env
+__pycache__/
 app/gen/
+app/target/
+dashboard/target/
+recommendations/
+reports/
+target/
+web/data.json

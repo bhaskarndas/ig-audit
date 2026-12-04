@@ -1,50 +1,37 @@
-//! IG Growth — desktop app for the monthly Instagram audit.
-//! Shows ../web and reads reports from $IG_AUDIT_DIR/reports, or by default
-//! ~/python_work/ig-audit/reports. Read-only; nothing leaves the computer.
+//! IG Growth — desktop app for the monthly Instagram audit (Tauri).
+//! Shows ../web and reads ~/python_work/ig-audit (or $IG_AUDIT_DIR) directly.
+//! Ask sends your question + data to Claude when ANTHROPIC_API_KEY is in .env.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use serde_json::{json, Value};
-use std::{env, fs, path::PathBuf};
+use serde_json::Value;
+use std::path::PathBuf;
 
-fn reports_dir() -> PathBuf {
-    if let Ok(d) = env::var("IG_AUDIT_DIR") {
-        return PathBuf::from(d).join("reports");
+fn dir() -> PathBuf {
+    if std::env::var("IG_AUDIT_DIR").is_ok() {
+        return igcore::repo_dir();
     }
-    let home = env::var("HOME").unwrap_or_default();
-    PathBuf::from(home).join("python_work").join("ig-audit").join("reports")
-}
-
-fn is_month_file(name: &str) -> bool {
-    let b = name.as_bytes();
-    name.len() == 12
-        && name.ends_with(".json")
-        && b[4] == b'-'
-        && b[..4].iter().chain(&b[5..7]).all(u8::is_ascii_digit)
+    PathBuf::from(std::env::var("HOME").unwrap_or_default()).join("python_work").join("ig-audit")
 }
 
 #[tauri::command]
 fn get_reports() -> Value {
-    let dir = reports_dir();
-    let mut files: Vec<PathBuf> = fs::read_dir(&dir)
-        .map(|rd| {
-            rd.flatten()
-                .map(|e| e.path())
-                .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(is_month_file))
-                .collect()
-        })
-        .unwrap_or_default();
-    files.sort();
-    let months: Vec<Value> = files
-        .iter()
-        .filter_map(|p| fs::read_to_string(p).ok())
-        .filter_map(|s| serde_json::from_str(&s).ok())
-        .collect();
-    json!({ "months": months, "dir": dir.display().to_string() })
+    igcore::load_reports(&dir())
+}
+
+#[tauri::command]
+fn get_recommendations() -> Value {
+    igcore::load_recommendations(&dir())
+}
+
+#[tauri::command]
+async fn ask(question: String, handle: Option<String>) -> Result<String, String> {
+    let h = handle.filter(|h| h != "all");
+    igcore::ask(&dir(), &question, h.as_deref()).await.map_err(|e| e.to_string())
 }
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_reports])
+        .invoke_handler(tauri::generate_handler![get_reports, get_recommendations, ask])
         .run(tauri::generate_context!())
         .expect("error while running IG Growth");
 }

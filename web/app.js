@@ -8,6 +8,7 @@ const COL = () => ({ navy: css('--navy'), royal: css('--royal'), sky: css('--sky
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 let DATA = { months: [] };
+let RECS = [];
 let state = { month: null, handle: 'all' };
 const charts = {};
 
@@ -207,9 +208,104 @@ function render() {
   const m = monthObj(state.month), pm = prevMonth(state.month);
   const accts = pick(accountsOf(m)), prevAccts = pick(accountsOf(pm));
   $('#subtitle').textContent = 'Monthly audit · ' + label(state.month);
-  hero(accts); tiles(accts, prevAccts); charts_(accts); insights(accts, prevAccts); topPosts(accts);
+  hero(accts); tiles(accts, prevAccts); charts_(accts); insights(accts, prevAccts); topPosts(accts); recsView();
   const fetched = accountsOf(m).map((a) => a.fetched_at).filter(Boolean).sort().pop();
   $('#footer').textContent = fetched ? `Data fetched ${new Date(fetched).toLocaleString('en-IN')} from the Instagram Graph API. Follower counts are as of that time.` : '';
+}
+
+// ---------- recommendations, Ask, tips ----------
+const TAURI = () => window.__TAURI__ && window.__TAURI__.core;
+
+async function loadRecs() {
+  if (TAURI()) { try { return (await TAURI().invoke('get_recommendations')).handles || []; } catch (_) {} }
+  try { const r = await fetch('/api/recommendations', { cache: 'no-store' }); if (r.ok) return (await r.json()).handles || []; } catch (_) {}
+  return DATA.recommendations || [];
+}
+
+function recsView() {
+  const list = RECS.filter((r) => state.handle === 'all' || r.handle.replace('@', '') === state.handle);
+  $('#recs-card').hidden = !list.length;
+  if (!list.length) return;
+  const g = list.map((r) => r.generated_at).sort().pop();
+  $('#recs-meta').textContent = 'From the latest in-depth analysis' + (g ? ' · ' + new Date(g).toLocaleDateString('en-IN') : '');
+  const box = $('#recs');
+  box.replaceChildren();
+  for (const r of list) {
+    for (const [cls, title, items] of [['fix', 'Fix now', r.fixes], ['keep', 'Keep doing', r.keep], ['test', 'Test next', r.test]]) {
+      if (!items || !items.length) continue;
+      const d = document.createElement('div'); d.className = cls;
+      d.append(Object.assign(document.createElement('h3'), { textContent: `${title} · ${r.handle}` }));
+      const ul = document.createElement('ul');
+      for (const it of items.slice(0, 5)) ul.append(Object.assign(document.createElement('li'), { textContent: it }));
+      d.append(ul); box.append(d);
+    }
+  }
+}
+
+function allTips() {
+  const tips = [];
+  for (const r of RECS) for (const t of r.tips || []) tips.push({ head: r.handle, text: t.text, why: t.why });
+  // live, data-derived tips so there is something useful even before the first in-depth analysis
+  for (const li of document.querySelectorAll('#insights li')) tips.push({ head: 'From this month', text: li.textContent });
+  return tips;
+}
+
+let tipTimer = null, tipIdx = 0;
+function tipsOn() { try { return localStorage.getItem('igTips') !== 'off'; } catch (_) { return true; } }
+function showTip() {
+  const tips = allTips();
+  if (!tips.length || !tipsOn()) return;
+  const t = tips[tipIdx++ % tips.length];
+  const box = $('#toasts');
+  while (box.children.length >= 2) box.firstChild.remove();
+  const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status');
+  const head = document.createElement('div'); head.className = 't-head';
+  const close = Object.assign(document.createElement('button'), { textContent: '✕', ariaLabel: 'Dismiss tip' });
+  close.onclick = () => el.remove();
+  head.append('💡 Tip · ' + t.head, close);
+  el.append(head, Object.assign(document.createElement('div'), { textContent: t.text }));
+  if (t.why) el.append(Object.assign(document.createElement('div'), { className: 't-why', textContent: 'Why: ' + t.why }));
+  box.append(el);
+  setTimeout(() => el.remove(), 20000);
+}
+function tipsSetup() {
+  const b = $('#tips-toggle');
+  const paint = () => { const on = tipsOn(); b.textContent = on ? 'Tips on' : 'Tips off'; b.setAttribute('aria-pressed', String(on)); };
+  b.onclick = () => { try { localStorage.setItem('igTips', tipsOn() ? 'off' : 'on'); } catch (_) {} paint(); if (tipsOn()) showTip(); };
+  paint();
+  setTimeout(showTip, 4000);
+  clearInterval(tipTimer);
+  tipTimer = setInterval(showTip, 90000);
+}
+
+const SUGGEST = [
+  'What should I post this week, with hooks written out?',
+  'Which of my hooks work best, and which lose people?',
+  'Which hashtags are helping and which are wasted?',
+  'Why do so few viewers follow me, and how do I fix it?',
+];
+function askSetup() {
+  const dlg = $('#ask');
+  $('#ask-chips').replaceChildren(...SUGGEST.map((q) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: q }); b.onclick = () => { $('#ask-q').value = q; }; return b; }));
+  $('#ask-open').onclick = () => {
+    $('#ask-scope').textContent = 'About: ' + (state.handle === 'all' ? 'both handles' : '@' + state.handle) + ' · uses your saved reports, nothing else.';
+    dlg.showModal(); $('#ask-q').focus();
+  };
+  $('#ask-go').onclick = async () => {
+    const q = $('#ask-q').value.trim(); if (!q) return;
+    const go = $('#ask-go'); go.disabled = true; $('#ask-status').textContent = 'Thinking… (up to a minute)'; $('#ask-a').textContent = '';
+    let text;
+    try {
+      if (TAURI()) text = await TAURI().invoke('ask', { question: q, handle: state.handle });
+      else {
+        const r = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q, handle: state.handle }) });
+        const j = await r.json(); if (j.error) throw new Error(j.error); text = j.answer;
+      }
+    } catch (e) {
+      text = 'Couldn\'t get an answer: ' + (e.message || e) + (location.protocol === 'https:' ? '\n(Ask works in the desktop app or the local server, not the hosted website.)' : '');
+    }
+    $('#ask-a').textContent = text; $('#ask-status').textContent = ''; go.disabled = false;
+  };
 }
 
 (async () => {
@@ -220,7 +316,8 @@ function render() {
     return;
   }
   state.month = DATA.months[DATA.months.length - 1].month;
-  controls(); render();
+  RECS = await loadRecs();
+  controls(); render(); askSetup(); tipsSetup();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
   if ('serviceWorker' in navigator && !window.__TAURI__) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
