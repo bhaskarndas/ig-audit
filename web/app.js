@@ -30,6 +30,7 @@ async function load() {
 const accountsOf = (m) => (m ? m.accounts.filter((a) => !a.error) : []);
 const monthObj = (ym) => DATA.months.find((m) => m.month === ym);
 const prevMonth = (ym) => { const i = DATA.months.findIndex((m) => m.month === ym); return i > 0 ? DATA.months[i - 1] : null; };
+const single = () => state.handle !== 'all';
 const pick = (accts) => (state.handle === 'all' ? accts : accts.filter((a) => a.username === state.handle));
 const engRate = (a) => (a.totals.reach ? a.totals.total_interactions / a.totals.reach : null);
 const isReel = (p) => p.media_product_type === 'REELS';
@@ -79,7 +80,7 @@ function tiles(accts, prevAccts) {
     ];
     const group = document.createElement('div');
     group.className = 'tile-group';
-    group.append(Object.assign(document.createElement('h3'), { className: 'who', textContent: '@' + a.username }));
+    if (!single()) group.append(Object.assign(document.createElement('h3'), { className: 'who', textContent: '@' + a.username }));
     const row = document.createElement('div');
     row.className = 'tiles';
     for (const [lbl, val, d] of items) {
@@ -105,7 +106,10 @@ function hero(accts) {
   const p = document.createElement('p');
   p.append('In ', b(label(state.month)), ', you reached ', b(n(totalReach)), ' accounts');
   if (r && f) p.append('. Reels reached ', b((r / f).toFixed(1) + '×'), ' more people than regular posts');
-  if (best) p.append('. Top post: ', b('@' + owner.username), ' with ', b(n(reach(best))), ' reach.');
+  if (best) {
+    if (single()) p.append('. Your top post reached ', b(n(reach(best))), ' people.');
+    else p.append('. Top post: ', b('@' + owner.username), ' with ', b(n(reach(best))), ' reach.');
+  }
   $('#hero').replaceChildren(p);
   function b(t) { const e = document.createElement('b'); e.textContent = t; return e; }
 }
@@ -130,13 +134,13 @@ function charts_(accts) {
       labels: posts.map((p) => p.timestamp.slice(5, 10) + (both ? ' · ' + p.handle.split('_')[0] : '')),
       datasets: [{ label: 'Reach', data: posts.map(reach), backgroundColor: posts.map((p) => (isReel(p) ? c.navy : c.sky)), borderRadius: 4 }],
     },
-    options: { plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: (ctx) => (isReel(posts[ctx.dataIndex]) ? 'Reel' : 'Post') + ' · @' + posts[ctx.dataIndex].handle } } } },
+    options: { plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: (ctx) => (isReel(posts[ctx.dataIndex]) ? 'Reel' : 'Post') + (both ? ' · @' + posts[ctx.dataIndex].handle : '') } } } },
   });
 
   chart('c-format', {
     type: 'bar',
     data: {
-      labels: accts.map((a) => '@' + a.username),
+      labels: accts.map((a) => (single() ? 'Average reach per item' : '@' + a.username)),
       datasets: [
         { label: 'Reels', data: accts.map((a) => Math.round(mean(a.posts.filter(isReel).map(reach)) || 0)), backgroundColor: c.navy, borderRadius: 6 },
         { label: 'Posts', data: accts.map((a) => Math.round(mean(a.posts.filter((p) => !isReel(p)).map(reach)) || 0)), backgroundColor: c.sky, borderRadius: 6 },
@@ -164,8 +168,9 @@ function charts_(accts) {
   const ds = [];
   handles.forEach((h, i) => {
     const series = (f) => DATA.months.map((m) => { const a = accountsOf(m).find((x) => x.username === h); return a ? f(a) : null; });
-    ds.push({ label: '@' + h + ' followers', data: series((a) => a.followers_now), borderColor: palette[i % 4], backgroundColor: palette[i % 4], yAxisID: 'y', tension: 0 });
-    ds.push({ label: '@' + h + ' reach', data: series((a) => a.totals.reach), borderColor: palette[i % 4], borderDash: [5, 4], backgroundColor: palette[i % 4], yAxisID: 'y1', tension: 0 });
+    const pre = handles.length > 1 ? '@' + h + ' ' : '';
+    ds.push({ label: pre ? pre + 'followers' : 'Followers', data: series((a) => a.followers_now), borderColor: palette[i % 4], backgroundColor: palette[i % 4], yAxisID: 'y', tension: 0 });
+    ds.push({ label: pre ? pre + 'reach' : 'Reach', data: series((a) => a.totals.reach), borderColor: palette[i % 4], borderDash: [5, 4], backgroundColor: palette[i % 4], yAxisID: 'y1', tension: 0 });
   });
   $('#trend-note').textContent = DATA.months.length < 2 ? 'Fills in from next month — one point per month.' : 'Followers (solid) and reach (dashed) by month.';
   chart('c-trend', {
@@ -189,7 +194,8 @@ function insights(accts, prevAccts) {
     const p = prevAccts.find((x) => x.username === a.username);
     if (p && p.followers_now) li.push(`@${a.username}: followers ${a.followers_now >= p.followers_now ? 'up' : 'down'} ${Math.abs(a.followers_now - p.followers_now)} since last month.`);
   }
-  $('#insights').replaceChildren(...li.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
+  const clean = (t) => (single() ? t.replace(/^@[\w.]+: /, '').replace(/^./, (c) => c.toUpperCase()) : t);
+  $('#insights').replaceChildren(...li.map((t) => Object.assign(document.createElement('li'), { textContent: clean(t) })));
 }
 
 function topPosts(accts) {
@@ -197,7 +203,7 @@ function topPosts(accts) {
   $('#posts').replaceChildren(...posts.map((p) => {
     const el = document.createElement('div');
     el.className = 'post';
-    const tag = Object.assign(document.createElement('span'), { className: 'tag ' + (isReel(p) ? 'Reel' : 'Post'), textContent: (isReel(p) ? 'Reel' : 'Post') + ' · @' + p.handle });
+    const tag = Object.assign(document.createElement('span'), { className: 'tag ' + (isReel(p) ? 'Reel' : 'Post'), textContent: (isReel(p) ? 'Reel' : 'Post') + (single() ? '' : ' · @' + p.handle) });
     const cap = Object.assign(document.createElement('p'), { className: 'cap', textContent: p.caption || '(no caption)' });
     const nums = document.createElement('div');
     nums.className = 'nums';
@@ -240,7 +246,7 @@ function recsView() {
     if (r.summary || r.doc) {
       const head = document.createElement('div');
       head.className = 'rec-head';
-      head.append(Object.assign(document.createElement('h3'), { textContent: r.handle }));
+      if (!single()) head.append(Object.assign(document.createElement('h3'), { textContent: r.handle }));
       if (r.summary) head.append(Object.assign(document.createElement('p'), { className: 'muted', textContent: r.summary }));
       if (/^https:\/\//.test(r.doc || '')) head.append(Object.assign(document.createElement('a'), { href: r.doc, target: '_blank', rel: 'noopener', textContent: 'Full analysis & 30-day plan →' }));
       box.append(head);
@@ -258,9 +264,12 @@ function recsView() {
 
 function allTips() {
   const tips = [];
-  for (const r of RECS) for (const t of r.tips || []) tips.push({ head: r.handle, text: t.text, why: t.why });
+  for (const r of RECS) {
+    if (single() && r.handle.replace('@', '') !== state.handle) continue;
+    for (const t of r.tips || []) tips.push({ head: single() ? '' : r.handle, text: t.text, why: t.why });
+  }
   // live, data-derived tips so there is something useful even before the first in-depth analysis
-  for (const li of document.querySelectorAll('#insights li')) tips.push({ head: 'From this month', text: li.textContent });
+  for (const li of document.querySelectorAll('#insights li')) tips.push({ head: 'This month', text: li.textContent });
   return tips;
 }
 
@@ -276,7 +285,7 @@ function showTip() {
   const head = document.createElement('div'); head.className = 't-head';
   const close = Object.assign(document.createElement('button'), { textContent: '✕', ariaLabel: 'Dismiss tip' });
   close.onclick = () => el.remove();
-  head.append('💡 Tip · ' + t.head, close);
+  head.append('💡 Tip' + (t.head ? ' · ' + t.head : ''), close);
   el.append(head, Object.assign(document.createElement('div'), { textContent: t.text }));
   if (t.why) el.append(Object.assign(document.createElement('div'), { className: 't-why', textContent: 'Why: ' + t.why }));
   box.append(el);
@@ -302,7 +311,7 @@ function askSetup() {
   const dlg = $('#ask');
   $('#ask-chips').replaceChildren(...SUGGEST.map((q) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: q }); b.onclick = () => { $('#ask-q').value = q; }; return b; }));
   $('#ask-open').onclick = () => {
-    $('#ask-scope').textContent = 'About: ' + (state.handle === 'all' ? 'both handles' : '@' + state.handle) + ' · uses your saved reports, nothing else.';
+    $('#ask-scope').textContent = (single() ? 'About the selected handle' : 'About both handles') + ' · uses your saved reports, nothing else.';
     dlg.showModal(); $('#ask-q').focus();
   };
   $('#ask-go').onclick = async () => {
