@@ -9,6 +9,8 @@
 //!
 //! Reads settings from `.env` in the repo folder (never printed). Read-only on Instagram.
 
+pub mod analyze;
+
 use anyhow::{anyhow, bail, Context, Result};
 use chrono::{DateTime, Datelike, Duration, FixedOffset, NaiveDate, TimeZone, Utc};
 use regex::Regex;

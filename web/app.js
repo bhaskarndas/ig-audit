@@ -237,10 +237,18 @@ function recsView() {
   const box = $('#recs');
   box.replaceChildren();
   for (const r of list) {
+    if (r.summary || r.doc) {
+      const head = document.createElement('div');
+      head.className = 'rec-head';
+      head.append(Object.assign(document.createElement('h3'), { textContent: r.handle }));
+      if (r.summary) head.append(Object.assign(document.createElement('p'), { className: 'muted', textContent: r.summary }));
+      if (/^https:\/\//.test(r.doc || '')) head.append(Object.assign(document.createElement('a'), { href: r.doc, target: '_blank', rel: 'noopener', textContent: 'Full analysis & 30-day plan →' }));
+      box.append(head);
+    }
     for (const [cls, title, items] of [['fix', 'Fix now', r.fixes], ['keep', 'Keep doing', r.keep], ['test', 'Test next', r.test]]) {
       if (!items || !items.length) continue;
       const d = document.createElement('div'); d.className = cls;
-      d.append(Object.assign(document.createElement('h3'), { textContent: `${title} · ${r.handle}` }));
+      d.append(Object.assign(document.createElement('h3'), { textContent: title }));
       const ul = document.createElement('ul');
       for (const it of items.slice(0, 5)) ul.append(Object.assign(document.createElement('li'), { textContent: it }));
       d.append(ul); box.append(d);

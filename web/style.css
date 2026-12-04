@@ -81,3 +81,7 @@ dialog#ask::backdrop{background:rgba(11,19,32,.45)}
   .tile .val{font-size:22px}
   main{padding:14px}
 }
+.rec-head{grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px}
+.rec-head:first-child{border-top:0;padding-top:0}
+.rec-head h3{margin:0;font-size:15px}
+.rec-head a{color:var(--royal);font-weight:600;font-size:13px;text-decoration:none}

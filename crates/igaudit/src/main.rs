@@ -5,6 +5,7 @@
 //!   igaudit csv                      rebuild reports/monthly.csv and posts.csv
 //!   igaudit run-monthly              refresh + monthly + csv (what the 1st-of-month job runs)
 //!   igaudit deep [--days 90]         full profile/post/comment pull → reports/deep/
+//!   igaudit analyze                  compute post metrics + aggregates → reports/deep/*.analysis.json
 //!   igaudit ask "question" [--handle meditative_urban_monk]
 //!   igaudit serve [--port 8000]      dashboard at http://localhost:8000
 //!   igaudit export                   write web/data.json for static hosting
@@ -51,6 +52,7 @@ async fn main() -> Result<()> {
             let days = flag(&args, "--days").and_then(|d| d.parse().ok()).unwrap_or(90);
             igcore::deep(&dir, days).await?;
         }
+        "analyze" => igcore::analyze::analyze(&dir)?,
         "ask" => {
             let q = args.iter().skip(1).take_while(|a| !a.starts_with("--")).cloned().collect::<Vec<_>>().join(" ");
             if q.is_empty() { anyhow::bail!("usage: igaudit ask \"your question\" [--handle name]"); }
@@ -62,7 +64,7 @@ async fn main() -> Result<()> {
             println!("Wrote {} — upload the web/ folder to any static host.", out.display());
         }
         "serve" => serve(dir, flag(&args, "--port").and_then(|p| p.parse().ok()).unwrap_or(8000)).await?,
-        _ => println!("{}", include_str!("main.rs").lines().skip(2).take(10).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n")),
+        _ => println!("{}", include_str!("main.rs").lines().skip(2).take(11).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n")),
     }
     Ok(())
 }
