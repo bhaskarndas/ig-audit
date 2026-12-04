@@ -65,7 +65,7 @@ function delta(cur, prev) {
 }
 
 function tiles(accts, prevAccts) {
-  const out = [];
+  const groups = [];
   for (const a of accts) {
     const p = prevAccts.find((x) => x.username === a.username);
     const t = a.totals, pt = p && p.totals;
@@ -77,17 +77,23 @@ function tiles(accts, prevAccts) {
       ['Engagement (of reach)', pct(engRate(a)), ''],
       ['Posts · Reels', `${n(a.posts_published)} · ${n(a.reels_published)}`, ''],
     ];
+    const group = document.createElement('div');
+    group.className = 'tile-group';
+    group.append(Object.assign(document.createElement('h3'), { className: 'who', textContent: '@' + a.username }));
+    const row = document.createElement('div');
+    row.className = 'tiles';
     for (const [lbl, val, d] of items) {
       const el = document.createElement('div');
       el.className = 'tile';
-      el.innerHTML = `<div class="who"></div><div class="lbl"></div><div class="val"></div>${d}`;
-      el.querySelector('.who').textContent = '@' + a.username;
+      el.innerHTML = `<div class="lbl"></div><div class="val"></div>${d}`;
       el.querySelector('.lbl').textContent = lbl;
       el.querySelector('.val').textContent = val;
-      out.push(el);
+      row.append(el);
     }
+    group.append(row);
+    groups.push(group);
   }
-  $('#tiles').replaceChildren(...out);
+  $('#tiles').replaceChildren(...groups);
 }
 
 function hero(accts) {

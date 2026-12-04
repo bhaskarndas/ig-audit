@@ -27,7 +27,9 @@ main{max-width:1200px;margin:0 auto;padding:20px;display:flex;flex-direction:col
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow)}
 .tile .lbl{font-size:12px;color:var(--muted)}
 .tile .val{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
-.tile .who{font-size:12px;color:var(--royal);font-weight:600}
+.tile-groups{display:flex;flex-direction:column;gap:16px}
+.tile-group .who{margin:0 0 8px;font-size:14px;color:var(--royal);font-weight:650;overflow-wrap:anywhere}
+.tile .lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .delta{font-size:12px;font-weight:600}
 .delta.up{color:var(--good)} .delta.down{color:var(--bad)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
@@ -71,3 +73,11 @@ dialog#ask::backdrop{background:rgba(11,19,32,.45)}
 .toast .t-why{color:var(--muted);font-size:12px;margin-top:4px}
 .toast button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px}
 @media (prefers-reduced-motion:no-preference){.toast{animation:pop .25s ease-out}@keyframes pop{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}}
+.seg{max-width:100%;overflow-x:auto}
+.seg button{white-space:nowrap}
+@media (max-width:600px){
+  .top{position:static}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tile .val{font-size:22px}
+  main{padding:14px}
+}
