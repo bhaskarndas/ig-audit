@@ -1,0 +1,222 @@
+// Instagram Growth dashboard — reads /api/reports (local Rust server) or data.json (static hosting).
+const $ = (s) => document.querySelector(s);
+const fmt = new Intl.NumberFormat('en-IN');
+const pct = (v) => (v == null || !isFinite(v) ? '—' : (v * 100).toFixed(1) + '%');
+const n = (v) => (v == null ? '—' : fmt.format(v));
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const COL = () => ({ navy: css('--navy'), royal: css('--royal'), sky: css('--sky'), muted: css('--muted'), line: css('--line') });
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+let DATA = { months: [] };
+let state = { month: null, handle: 'all' };
+const charts = {};
+
+async function load() {
+  for (const url of ['/api/reports', 'data.json']) {
+    try {
+      const r = await fetch(url, { cache: 'no-store' });
+      if (r.ok) return r.json();
+    } catch (_) { /* try next */ }
+  }
+  return { months: [] };
+}
+
+// ---------- data helpers ----------
+const accountsOf = (m) => (m ? m.accounts.filter((a) => !a.error) : []);
+const monthObj = (ym) => DATA.months.find((m) => m.month === ym);
+const prevMonth = (ym) => { const i = DATA.months.findIndex((m) => m.month === ym); return i > 0 ? DATA.months[i - 1] : null; };
+const pick = (accts) => (state.handle === 'all' ? accts : accts.filter((a) => a.username === state.handle));
+const engRate = (a) => (a.totals.reach ? a.totals.total_interactions / a.totals.reach : null);
+const isReel = (p) => p.media_product_type === 'REELS';
+const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
+const reach = (p) => (p.insights && p.insights.reach) || 0;
+const label = (ym) => new Date(ym + '-01T00:00:00Z').toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+function sum(accts, f) { return accts.reduce((s, a) => s + (f(a) || 0), 0); }
+
+// ---------- render ----------
+function controls() {
+  const sel = $('#month');
+  sel.replaceChildren(...[...DATA.months].reverse().map((m) => new Option(label(m.month), m.month)));
+  sel.value = state.month;
+  sel.onchange = () => { state.month = sel.value; render(); };
+  const handles = [...new Set(DATA.months.flatMap((m) => accountsOf(m).map((a) => a.username)))];
+  const seg = $('#handles');
+  const btn = (val, text) => {
+    const b = document.createElement('button');
+    b.textContent = text; b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(state.handle === val));
+    b.onclick = () => { state.handle = val; controls(); render(); };
+    return b;
+  };
+  seg.replaceChildren(btn('all', 'Both'), ...handles.map((h) => btn(h, '@' + h)));
+}
+
+function delta(cur, prev) {
+  if (prev == null || !prev || cur == null) return '';
+  const d = (cur - prev) / prev;
+  const cls = d >= 0 ? 'up' : 'down';
+  return `<span class="delta ${cls}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d * 100).toFixed(0)}% vs last month</span>`;
+}
+
+function tiles(accts, prevAccts) {
+  const out = [];
+  for (const a of accts) {
+    const p = prevAccts.find((x) => x.username === a.username);
+    const t = a.totals, pt = p && p.totals;
+    const items = [
+      ['Followers', n(a.followers_now), delta(a.followers_now, p && p.followers_now)],
+      ['Accounts reached', n(t.reach), delta(t.reach, pt && pt.reach)],
+      ['Views', n(t.views), delta(t.views, pt && pt.views)],
+      ['Interactions', n(t.total_interactions), delta(t.total_interactions, pt && pt.total_interactions)],
+      ['Engagement (of reach)', pct(engRate(a)), ''],
+      ['Posts · Reels', `${n(a.posts_published)} · ${n(a.reels_published)}`, ''],
+    ];
+    for (const [lbl, val, d] of items) {
+      const el = document.createElement('div');
+      el.className = 'tile';
+      el.innerHTML = `<div class="who"></div><div class="lbl"></div><div class="val"></div>${d}`;
+      el.querySelector('.who').textContent = '@' + a.username;
+      el.querySelector('.lbl').textContent = lbl;
+      el.querySelector('.val').textContent = val;
+      out.push(el);
+    }
+  }
+  $('#tiles').replaceChildren(...out);
+}
+
+function hero(accts) {
+  const posts = accts.flatMap((a) => a.posts);
+  const r = mean(posts.filter(isReel).map(reach)), f = mean(posts.filter((p) => !isReel(p)).map(reach));
+  const totalReach = sum(accts, (a) => a.totals.reach);
+  const best = [...posts].sort((x, y) => reach(y) - reach(x))[0];
+  const owner = best && accts.find((a) => a.posts.includes(best));
+  const p = document.createElement('p');
+  p.append('In ', b(label(state.month)), ', you reached ', b(n(totalReach)), ' accounts');
+  if (r && f) p.append('. Reels reached ', b((r / f).toFixed(1) + '×'), ' more people than regular posts');
+  if (best) p.append('. Top post: ', b('@' + owner.username), ' with ', b(n(reach(best))), ' reach.');
+  $('#hero').replaceChildren(p);
+  function b(t) { const e = document.createElement('b'); e.textContent = t; return e; }
+}
+
+function chart(id, cfg) {
+  if (charts[id]) charts[id].destroy();
+  const c = COL();
+  Chart.defaults.color = c.muted;
+  Chart.defaults.borderColor = c.line;
+  Chart.defaults.font.family = 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+  cfg.options = Object.assign({ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }, cfg.options || {});
+  charts[id] = new Chart(document.getElementById(id), cfg);
+}
+
+function charts_(accts) {
+  const c = COL();
+  const posts = accts.flatMap((a) => a.posts.map((p) => ({ ...p, handle: a.username }))).sort((x, y) => x.timestamp.localeCompare(y.timestamp));
+  const both = state.handle === 'all';
+  chart('c-timeline', {
+    type: 'bar',
+    data: {
+      labels: posts.map((p) => p.timestamp.slice(5, 10) + (both ? ' · ' + p.handle.split('_')[0] : '')),
+      datasets: [{ label: 'Reach', data: posts.map(reach), backgroundColor: posts.map((p) => (isReel(p) ? c.navy : c.sky)), borderRadius: 4 }],
+    },
+    options: { plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: (ctx) => (isReel(posts[ctx.dataIndex]) ? 'Reel' : 'Post') + ' · @' + posts[ctx.dataIndex].handle } } } },
+  });
+
+  chart('c-format', {
+    type: 'bar',
+    data: {
+      labels: accts.map((a) => '@' + a.username),
+      datasets: [
+        { label: 'Reels', data: accts.map((a) => Math.round(mean(a.posts.filter(isReel).map(reach)) || 0)), backgroundColor: c.navy, borderRadius: 6 },
+        { label: 'Posts', data: accts.map((a) => Math.round(mean(a.posts.filter((p) => !isReel(p)).map(reach)) || 0)), backgroundColor: c.sky, borderRadius: 6 },
+      ],
+    },
+  });
+
+  const t = (k) => sum(accts, (a) => a.totals[k]);
+  chart('c-mix', {
+    type: 'doughnut',
+    data: { labels: ['Likes', 'Comments', 'Shares', 'Saves'], datasets: [{ data: [t('likes'), t('comments'), t('shares'), t('saves')], backgroundColor: [c.navy, c.royal, c.sky, '#f0b429'], borderWidth: 0 }] },
+    options: { cutout: '62%' },
+  });
+
+  const byDay = DAYS.map(() => []);
+  for (const p of posts) byDay[(new Date(p.timestamp).getDay() + 6) % 7].push(reach(p));
+  chart('c-weekday', {
+    type: 'bar',
+    data: { labels: DAYS, datasets: [{ label: 'Avg reach', data: byDay.map((xs) => Math.round(mean(xs) || 0)), backgroundColor: c.royal, borderRadius: 6 }] },
+    options: { plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: (ctx) => byDay[ctx.dataIndex].length + ' posts' } } } },
+  });
+
+  const handles = [...new Set(DATA.months.flatMap((m) => pick(accountsOf(m)).map((a) => a.username)))];
+  const palette = [c.navy, c.royal, c.sky, '#f0b429'];
+  const ds = [];
+  handles.forEach((h, i) => {
+    const series = (f) => DATA.months.map((m) => { const a = accountsOf(m).find((x) => x.username === h); return a ? f(a) : null; });
+    ds.push({ label: '@' + h + ' followers', data: series((a) => a.followers_now), borderColor: palette[i % 4], backgroundColor: palette[i % 4], yAxisID: 'y', tension: 0 });
+    ds.push({ label: '@' + h + ' reach', data: series((a) => a.totals.reach), borderColor: palette[i % 4], borderDash: [5, 4], backgroundColor: palette[i % 4], yAxisID: 'y1', tension: 0 });
+  });
+  $('#trend-note').textContent = DATA.months.length < 2 ? 'Fills in from next month — one point per month.' : 'Followers (solid) and reach (dashed) by month.';
+  chart('c-trend', {
+    type: 'line',
+    data: { labels: DATA.months.map((m) => label(m.month)), datasets: ds },
+    options: { scales: { y: { title: { display: true, text: 'Followers' } }, y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Reach' } } } },
+  });
+}
+
+function insights(accts, prevAccts) {
+  const li = [];
+  for (const a of accts) {
+    const reels = a.posts.filter(isReel), feed = a.posts.filter((p) => !isReel(p));
+    const r = mean(reels.map(reach)), f = mean(feed.map(reach));
+    if (r && f) li.push(`@${a.username}: Reels averaged ${n(Math.round(r))} reach vs ${n(Math.round(f))} for regular posts (${(r / f).toFixed(1)}×).`);
+    if (a.followers_now && a.totals.reach / a.followers_now > 5) li.push(`@${a.username}: reach is ${Math.round(a.totals.reach / a.followers_now)}× your follower count — most viewers aren't following yet. End Reels with a follow prompt.`);
+    if ((a.totals.saves || 0) <= 2) li.push(`@${a.username}: only ${a.totals.saves || 0} saves — try save-worthy carousels (checklists, how-tos).`);
+    if ((a.totals.profile_links_taps || 0) === 0) li.push(`@${a.username}: no link taps — add a clear call-to-action to your bio link.`);
+    const fo = a.follows || {};
+    if (fo.follower != null) li.push(`@${a.username}: ${fo.follower} new follows, ${fo.non_follower} unfollows (net ${fo.follower - fo.non_follower >= 0 ? '+' : ''}${fo.follower - fo.non_follower}).`);
+    const p = prevAccts.find((x) => x.username === a.username);
+    if (p && p.followers_now) li.push(`@${a.username}: followers ${a.followers_now >= p.followers_now ? 'up' : 'down'} ${Math.abs(a.followers_now - p.followers_now)} since last month.`);
+  }
+  $('#insights').replaceChildren(...li.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
+}
+
+function topPosts(accts) {
+  const posts = accts.flatMap((a) => a.posts.map((p) => ({ ...p, handle: a.username }))).sort((x, y) => reach(y) - reach(x)).slice(0, 8);
+  $('#posts').replaceChildren(...posts.map((p) => {
+    const el = document.createElement('div');
+    el.className = 'post';
+    const tag = Object.assign(document.createElement('span'), { className: 'tag ' + (isReel(p) ? 'Reel' : 'Post'), textContent: (isReel(p) ? 'Reel' : 'Post') + ' · @' + p.handle });
+    const cap = Object.assign(document.createElement('p'), { className: 'cap', textContent: p.caption || '(no caption)' });
+    const nums = document.createElement('div');
+    nums.className = 'nums';
+    for (const [k, v] of [['Reach', reach(p)], ['Views', p.insights.views], ['Shares', p.insights.shares]]) {
+      const s = document.createElement('span'); s.append(k + ' ', Object.assign(document.createElement('b'), { textContent: n(v) })); nums.append(s);
+    }
+    el.append(tag, cap, nums);
+    if (/^https:\/\//.test(p.permalink || '')) el.append(Object.assign(document.createElement('a'), { href: p.permalink, target: '_blank', rel: 'noopener', textContent: 'Open on Instagram →' }));
+    return el;
+  }));
+}
+
+function render() {
+  const m = monthObj(state.month), pm = prevMonth(state.month);
+  const accts = pick(accountsOf(m)), prevAccts = pick(accountsOf(pm));
+  $('#subtitle').textContent = 'Monthly audit · ' + label(state.month);
+  hero(accts); tiles(accts, prevAccts); charts_(accts); insights(accts, prevAccts); topPosts(accts);
+  const fetched = accountsOf(m).map((a) => a.fetched_at).filter(Boolean).sort().pop();
+  $('#footer').textContent = fetched ? `Data fetched ${new Date(fetched).toLocaleString('en-IN')} from the Instagram Graph API. Follower counts are as of that time.` : '';
+}
+
+(async () => {
+  DATA = await load();
+  DATA.months.sort((a, b) => a.month.localeCompare(b.month));
+  if (!DATA.months.length) {
+    document.querySelector('main').innerHTML = '<div class="empty">No reports yet. Run <code>python3 ig_audit.py</code> first.</div>';
+    return;
+  }
+  state.month = DATA.months[DATA.months.length - 1].month;
+  controls(); render();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();

@@ -30,3 +30,18 @@ If Unified-login tokens are rejected on graph.instagram.com, set `IG_API_HOST=gr
 
 ## Privacy
 `.env` (keys) and `reports/` (your metrics) are git-ignored and never committed.
+
+## Infographic dashboard (Rust)
+
+A local web dashboard reads every `reports/YYYY-MM.json`:
+
+```bash
+cd dashboard && cargo run --release      # open http://localhost:8000
+```
+
+- `dashboard/` — small Rust (axum) server: serves `web/` and `GET /api/reports`. Listens on 127.0.0.1 only.
+- `web/` — plain HTML/CSS/JS + Chart.js (bundled in `web/vendor`), installable as an app (PWA).
+- **Website later:** `cargo run --release -- --export` writes `web/data.json`; upload the `web/` folder
+  to any static host (Netlify, GitHub Pages). Note: that publishes your numbers and captions.
+- **App later:** the site is already a PWA (Add to Home Screen); it can be wrapped with Tauri (Rust)
+  for desktop or Capacitor for the app stores.

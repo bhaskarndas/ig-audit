@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instagram Growth Dashboard</title>
+<meta name="theme-color" content="#0f1b2d">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/chart.umd.min.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="icon.svg" alt="" width="36" height="36">
+    <div>
+      <h1>Instagram Growth</h1>
+      <p class="muted" id="subtitle">Monthly audit</p>
+    </div>
+  </div>
+  <div class="controls">
+    <label>Month <select id="month"></select></label>
+    <div class="seg" id="handles" role="tablist" aria-label="Handle"></div>
+  </div>
+</header>
+
+<main>
+  <section class="hero" id="hero"></section>
+
+  <section class="tiles" id="tiles"></section>
+
+  <section class="grid">
+    <article class="card wide">
+      <h2>Reach of every post</h2>
+      <p class="muted">Each bar is one post, coloured by format.</p>
+      <div class="chart"><canvas id="c-timeline"></canvas></div>
+    </article>
+    <article class="card">
+      <h2>Reels vs regular posts</h2>
+      <p class="muted">Average accounts reached per item.</p>
+      <div class="chart"><canvas id="c-format"></canvas></div>
+    </article>
+    <article class="card">
+      <h2>How people engaged</h2>
+      <p class="muted">Likes, comments, shares and saves.</p>
+      <div class="chart"><canvas id="c-mix"></canvas></div>
+    </article>
+    <article class="card">
+      <h2>Best day to post</h2>
+      <p class="muted">Average reach by weekday published.</p>
+      <div class="chart"><canvas id="c-weekday"></canvas></div>
+    </article>
+    <article class="card">
+      <h2>Growth over time</h2>
+      <p class="muted" id="trend-note">Followers and reach by month.</p>
+      <div class="chart"><canvas id="c-trend"></canvas></div>
+    </article>
+  </section>
+
+  <section class="card">
+    <h2>What the numbers say</h2>
+    <ul class="insights" id="insights"></ul>
+  </section>
+
+  <section>
+    <h2 class="section-title">Top posts</h2>
+    <div class="posts" id="posts"></div>
+  </section>
+</main>
+
+<footer class="muted" id="footer"></footer>
+<script src="app.js"></script>
+</body>
+</html>
