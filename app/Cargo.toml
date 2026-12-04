@@ -1,8 +1,8 @@
 [package]
-name = "ig-growth"
+name = "creator-pulse"
 version = "0.1.0"
 edition = "2021"
-description = "Instagram Growth — desktop dashboard for the monthly audit"
+description = "Creator Pulse — multi-platform social growth dashboard"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

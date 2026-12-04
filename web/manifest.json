@@ -1,6 +1,6 @@
 {
-  "name": "Instagram Growth Dashboard",
-  "short_name": "IG Growth",
+  "name": "Creator Pulse",
+  "short_name": "Creator Pulse",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f5f7fb",

@@ -1,4 +1,4 @@
-//! IG Growth — desktop app for the monthly Instagram audit (Tauri).
+//! Creator Pulse — desktop app for social growth analytics (Tauri). Instagram today; YouTube and LinkedIn next.
 //! Shows ../web and reads ~/python_work/ig-audit (or $IG_AUDIT_DIR) directly.
 //! Ask sends your question + data to Claude when ANTHROPIC_API_KEY is in .env.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -39,5 +39,5 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![get_reports, get_recommendations, ask, analyse])
         .run(tauri::generate_context!())
-        .expect("error while running IG Growth");
+        .expect("error while running Creator Pulse");
 }

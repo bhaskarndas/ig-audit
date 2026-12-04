@@ -93,3 +93,32 @@ dialog#ask::backdrop{background:rgba(11,19,32,.45)}
 dialog#analyse-dlg{width:min(560px,94vw);border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);color:var(--fg);padding:18px 20px}
 dialog#analyse-dlg::backdrop{background:rgba(11,19,32,.45)}
 #analyse-log{font:13px/1.6 ui-monospace,Menlo,monospace;min-height:0}
+
+.shell{display:flex;align-items:flex-start;min-height:calc(100vh - 70px)}
+.side{position:sticky;top:70px;flex:0 0 200px;display:flex;flex-direction:column;gap:2px;padding:16px 10px;border-right:1px solid var(--line);min-height:calc(100vh - 70px)}
+.side a,.side .soon{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;color:var(--fg);text-decoration:none;font-size:14px;font-weight:550}
+.side a:hover{background:var(--panel)}
+.side a[aria-current="page"]{background:var(--navy);color:#fff}
+.side .ico{width:22px;text-align:center;font-weight:700;opacity:.85}
+.side .soon{color:var(--muted);font-weight:500;cursor:default}
+.side-sep{margin:14px 12px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.pages{flex:1;min-width:0}
+.page-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.page-title{font-size:22px}
+.ig-body{display:flex;flex-direction:column;gap:20px}
+.platforms{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.platform{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px;text-decoration:none;color:var(--fg)}
+.platform h3{margin:0;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+.platform .status{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--line);color:var(--muted)}
+.platform .status.on{background:#d9f2e6;color:var(--good)}
+.platform .rows{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px}
+.platform .rows b{font-variant-numeric:tabular-nums}
+.connect ol{padding-left:20px} .connect li{margin:6px 0}
+.connect code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:12px}
+@media (max-width:760px){
+  .shell{flex-direction:column}
+  .side{position:static;flex-direction:row;overflow-x:auto;min-height:0;border-right:0;border-bottom:1px solid var(--line);padding:8px;width:100%}
+  .side a,.side .soon{white-space:nowrap}
+  .side-sep{display:none}
+}
+.page[hidden],[hidden]{display:none !important}

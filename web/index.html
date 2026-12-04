@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Instagram Growth Dashboard</title>
+<title>Creator Pulse</title>
 <meta name="theme-color" content="#0f1b2d">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -16,13 +16,11 @@
   <div class="brand">
     <img src="icon.svg" alt="" width="36" height="36">
     <div>
-      <h1>Instagram Growth</h1>
-      <p class="muted" id="subtitle">Monthly audit</p>
+      <h1>Creator Pulse</h1>
+      <p class="muted" id="subtitle">Social growth across your platforms</p>
     </div>
   </div>
   <div class="controls">
-    <label>Month <select id="month"></select></label>
-    <div class="seg" id="handles" role="tablist" aria-label="Handle"></div>
     <button class="btn" id="analyse" type="button">⟳ Analyse now</button>
     <div class="menu">
       <button class="btn ghost" id="reports-btn" type="button" aria-expanded="false">📄 Reports</button>
@@ -33,7 +31,37 @@
   </div>
 </header>
 
-<main>
+<div class="shell">
+<nav class="side" aria-label="Platforms">
+  <a href="#overview" data-page="overview"><span class="ico">◎</span>Overview</a>
+  <a href="#instagram" data-page="instagram"><span class="ico">▣</span>Instagram</a>
+  <a href="#youtube" data-page="youtube"><span class="ico">▶</span>YouTube</a>
+  <a href="#linkedin" data-page="linkedin"><span class="ico">in</span>LinkedIn</a>
+  <div class="side-sep">Coming later</div>
+  <span class="soon"><span class="ico">f</span>Facebook</span>
+  <span class="soon"><span class="ico">𝕏</span>X</span>
+  <span class="soon"><span class="ico">@</span>Threads</span>
+</nav>
+
+<div class="pages">
+<main class="page" id="page-overview" hidden>
+  <section class="hero" id="ov-hero"></section>
+  <section class="platforms" id="ov-platforms"></section>
+  <section class="card" id="ov-recs-card" hidden>
+    <h2>Top actions this week</h2>
+    <ul class="insights" id="ov-recs"></ul>
+  </section>
+</main>
+
+<main class="page" id="page-instagram" hidden>
+  <div class="page-head">
+    <h2 class="page-title">Instagram</h2>
+    <div class="controls">
+      <label>Month <select id="month"></select></label>
+      <div class="seg" id="handles" role="tablist" aria-label="Handle"></div>
+    </div>
+  </div>
+  <div class="ig-body">
   <section class="hero" id="hero"></section>
 
   <section class="tile-groups" id="tiles"></section>
@@ -81,12 +109,42 @@
     <h2 class="section-title">Top posts</h2>
     <div class="posts" id="posts"></div>
   </section>
+  <footer class="muted" id="footer"></footer>
+  </div>
 </main>
 
-<footer class="muted" id="footer"></footer>
+<main class="page" id="page-youtube" hidden>
+  <div class="page-head"><h2 class="page-title">YouTube</h2></div>
+  <section class="card connect">
+    <h2>Not connected yet</h2>
+    <p>Once connected, this page shows for each channel: subscribers gained and lost, views, watch time, average view duration, audience retention, click-through rate on thumbnails, Shorts vs long videos, traffic sources and your top videos, with the same Analyse now, recommendations and tips as Instagram.</p>
+    <ol>
+      <li>In Google Cloud Console, create a project and enable <b>YouTube Data API v3</b> and <b>YouTube Analytics API</b>.</li>
+      <li>Create an OAuth client (Desktop app) and sign in once with the Google account that owns the channel.</li>
+      <li>Add the client ID/secret and refresh token to <code>.env</code> as <code>YT_CLIENT_ID</code>, <code>YT_CLIENT_SECRET</code>, <code>YT_REFRESH_TOKEN</code>.</li>
+    </ol>
+    <p class="muted">Ask Claude in chat to add the YouTube connector to Creator Pulse when you're ready.</p>
+  </section>
+</main>
+
+<main class="page" id="page-linkedin" hidden>
+  <div class="page-head"><h2 class="page-title">LinkedIn</h2></div>
+  <section class="card connect">
+    <h2>Not connected yet</h2>
+    <p>Once connected, this page shows followers, impressions, unique reach, engagement rate, reactions, comments and reposts per post, best formats (text, carousel/document, video) and best posting times, plus recommendations and tips.</p>
+    <ol>
+      <li>Create an app at <b>developers.linkedin.com</b> and request the <b>Community Management API</b> (needed for post analytics; LinkedIn reviews this).</li>
+      <li>For a company page, link the app to the page; for your personal profile, LinkedIn's API gives fewer metrics. An export from LinkedIn's own analytics can be imported instead.</li>
+      <li>Add the access token to <code>.env</code> as <code>LI_TOKEN</code>.</li>
+    </ol>
+    <p class="muted">Ask Claude in chat to add the LinkedIn connector to Creator Pulse when you're ready.</p>
+  </section>
+</main>
+</div>
+</div>
 
 <dialog id="ask">
-  <form method="dialog" class="ask-head"><h2>Ask Claude about your Instagram</h2><button class="x" aria-label="Close">✕</button></form>
+  <form method="dialog" class="ask-head"><h2>Ask Claude about your social growth</h2><button class="x" aria-label="Close">✕</button></form>
   <p class="muted" id="ask-scope"></p>
   <div class="chips" id="ask-chips"></div>
   <textarea id="ask-q" rows="3" placeholder="e.g. Which of my hooks keep people watching, and what should I post this week?"></textarea>
@@ -96,7 +154,7 @@
 
 <dialog id="analyse-dlg">
   <form method="dialog" class="ask-head"><h2>In-depth analysis</h2><button class="x" aria-label="Close">✕</button></form>
-  <p class="muted">Fetches the last 90 days of posts for both handles, computes every metric in Rust, then asks Claude for fresh recommendations. Takes 2–4 minutes.</p>
+  <p class="muted">Fetches the last 90 days of Instagram posts for both handles, computes every metric in Rust, then asks Claude for fresh recommendations. Takes 2–4 minutes.</p>
   <pre class="answer" id="analyse-log"></pre>
   <div class="ask-row"><button class="btn" id="analyse-go" type="button">Start</button><span class="muted" id="analyse-status"></span></div>
 </dialog>

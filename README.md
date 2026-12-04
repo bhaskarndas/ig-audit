@@ -1,4 +1,7 @@
-# ig-audit — monthly Instagram audit, dashboard and advisor (Rust)
+# Creator Pulse — social growth analytics (Rust)
+
+Monthly audits, an in-depth analyser, a dashboard and an AI advisor for your social accounts.
+Instagram is live; YouTube and LinkedIn pages are ready for their connectors.
 
 Reads your own Instagram professional accounts through Meta's official Graph API, keeps monthly
 reports on your computer, shows them in a dashboard (browser or desktop app), and can ask Claude
@@ -7,7 +10,7 @@ for advice based on your real numbers.
 ```
 crates/igcore    library: Graph API client, monthly audit, deep pull, CSV, Claude "ask"
 crates/igaudit   command-line tool + local web server
-app/             Tauri desktop app (IG Growth.app)
+app/             Tauri desktop app (Creator Pulse.app)
 web/             dashboard UI (HTML/CSS/JS + bundled Chart.js), also an installable web app
 skill/           the analysis skill used to write recommendations/<handle>.json
 ```
@@ -34,7 +37,7 @@ skill/           the analysis skill used to write recommendations/<handle>.json
 ```
 
 Desktop app: `cargo install tauri-cli --version "^2" --locked` once, then `cd app && cargo tauri build`
-→ `target/release/bundle/macos/IG Growth.app`.
+→ `target/release/bundle/macos/Creator Pulse.app`.
 
 Website later: `igaudit export` writes `web/data.json`; upload `web/` to any static host
 (this publishes your numbers and captions).

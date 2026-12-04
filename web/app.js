@@ -1,4 +1,4 @@
-// Instagram Growth dashboard — reads /api/reports (local Rust server) or data.json (static hosting).
+// Creator Pulse — multi-platform growth dashboard. Instagram reads /api/reports (local Rust server) or data.json (static hosting).
 const $ = (s) => document.querySelector(s);
 const fmt = new Intl.NumberFormat('en-IN');
 const pct = (v) => (v == null || !isFinite(v) ? '—' : (v * 100).toFixed(1) + '%');
@@ -217,9 +217,9 @@ function topPosts(accts) {
 }
 
 function render() {
+  if (page !== 'instagram') return;
   const m = monthObj(state.month), pm = prevMonth(state.month);
   const accts = pick(accountsOf(m)), prevAccts = pick(accountsOf(pm));
-  $('#subtitle').textContent = 'Monthly audit · ' + label(state.month);
   hero(accts); tiles(accts, prevAccts); charts_(accts); insights(accts, prevAccts); topPosts(accts); recsView();
   const fetched = accountsOf(m).map((a) => a.fetched_at).filter(Boolean).sort().pop();
   $('#footer').textContent = fetched ? `Data fetched ${new Date(fetched).toLocaleString('en-IN')} from the Instagram Graph API. Follower counts are as of that time.` : '';
@@ -369,21 +369,74 @@ function analyseSetup() {
       else { const r = await fetch('/api/analyse', { method: 'POST' }); log = (await r.json()).log; }
     } catch (e) { log = '✗ ' + (e.message || e) + (location.protocol === 'https:' ? '\n(Analyse works in the desktop app or the local server.)' : ''); }
     $('#analyse-log').textContent = log;
-    RECS = await loadRecs(); reportsMenu(); render();
+    DATA = await load(); DATA.months.sort((a, b) => a.month.localeCompare(b.month));
+    RECS = await loadRecs(); reportsMenu(); showPage(page);
     $('#analyse-status').textContent = 'Done — recommendations and tips updated.'; go.disabled = false;
   };
+}
+
+// ---------- pages ----------
+const PAGES = ['overview', 'instagram', 'youtube', 'linkedin'];
+let page = 'overview';
+function showPage(name) {
+  page = PAGES.includes(name) ? name : 'overview';
+  for (const p of PAGES) document.getElementById('page-' + p).hidden = p !== page;
+  for (const a of document.querySelectorAll('.side a')) {
+    if (a.dataset.page === page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+  if (page === 'instagram' && DATA.months.length) render();
+  if (page === 'overview') overview();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
+
+function overview() {
+  const m = DATA.months[DATA.months.length - 1];
+  const accts = accountsOf(m);
+  const hero = $('#ov-hero');
+  const p = document.createElement('p');
+  const bold = (t) => Object.assign(document.createElement('b'), { textContent: t });
+  if (m) {
+    p.append('In ', bold(label(m.month)), ', your Instagram reached ', bold(n(sum(accts, (a) => a.totals.reach))),
+      ' accounts across ', bold(String(accts.length)), ' handles. YouTube and LinkedIn are ready to connect.');
+  } else p.append('No data yet. Run Analyse now or the monthly audit to fill this in.');
+  hero.replaceChildren(p);
+
+  const card = (title, status, on, rows, href) => {
+    const a = Object.assign(document.createElement('a'), { className: 'platform', href });
+    const h = document.createElement('h3');
+    h.append(title, Object.assign(document.createElement('span'), { className: 'status' + (on ? ' on' : ''), textContent: status }));
+    const g = document.createElement('div'); g.className = 'rows';
+    for (const [k, v] of rows) g.append(Object.assign(document.createElement('span'), { textContent: k }), Object.assign(document.createElement('b'), { textContent: v }));
+    a.append(h, g);
+    return a;
+  };
+  const cards = accts.map((a) => card('Instagram · @' + a.username, 'Connected', true, [
+    ['Followers', n(a.followers_now)], ['Accounts reached', n(a.totals.reach)],
+    ['Interactions', n(a.totals.total_interactions)], ['Engagement (of reach)', pct(engRate(a))],
+  ], '#instagram'));
+  cards.push(card('YouTube', 'Not connected', false, [['Subscribers, views, watch time', '—'], ['Retention, CTR, top videos', '—']], '#youtube'));
+  cards.push(card('LinkedIn', 'Not connected', false, [['Followers, impressions', '—'], ['Engagement, best formats', '—']], '#linkedin'));
+  $('#ov-platforms').replaceChildren(...cards);
+
+  const fixes = RECS.flatMap((r) => (r.fixes || []).slice(0, 2).map((f) => `${r.handle}: ${f}`));
+  $('#ov-recs-card').hidden = !fixes.length;
+  $('#ov-recs').replaceChildren(...fixes.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
 }
 
 (async () => {
   DATA = await load();
   DATA.months.sort((a, b) => a.month.localeCompare(b.month));
+  RECS = await loadRecs();
+  askSetup(); tipsSetup(); reportsMenu(); analyseSetup();
   if (!DATA.months.length) {
-    document.querySelector('main').innerHTML = '<div class="empty">No reports yet. Run <code>./target/release/igaudit monthly</code> first.</div>';
+    document.querySelector('.ig-body').innerHTML = '<div class="empty">No reports yet. Run <code>./target/release/igaudit monthly</code> first.</div>';
+    showPage(location.hash.slice(1) || 'overview');
     return;
   }
   state.month = DATA.months[DATA.months.length - 1].month;
-  RECS = await loadRecs();
-  controls(); render(); askSetup(); tipsSetup(); reportsMenu(); analyseSetup();
+  controls();
+  showPage(location.hash.slice(1) || 'overview');
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
   if ('serviceWorker' in navigator && !window.__TAURI__) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
