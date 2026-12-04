@@ -5,3 +5,5 @@ __pycache__/
 .DS_Store
 dashboard/target/
 web/data.json
+app/target/
+app/gen/

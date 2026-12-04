@@ -45,3 +45,14 @@ cd dashboard && cargo run --release      # open http://localhost:8000
   to any static host (Netlify, GitHub Pages). Note: that publishes your numbers and captions.
 - **App later:** the site is already a PWA (Add to Home Screen); it can be wrapped with Tauri (Rust)
   for desktop or Capacitor for the app stores.
+
+## Desktop app (Tauri, Rust)
+
+The same `web/` dashboard as a Mac app that reads `reports/` straight from disk — no server, nothing online.
+
+```bash
+cargo install tauri-cli --version "^2" --locked   # once
+cd app && cargo tauri build                        # → app/target/release/bundle/macos/IG Growth.app (+ .dmg)
+```
+Drag **IG Growth.app** into Applications. It reads `~/python_work/ig-audit/reports`
+(set `IG_AUDIT_DIR` to use another folder). For quick testing: `cd app && cargo tauri dev`.

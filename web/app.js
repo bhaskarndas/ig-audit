@@ -12,6 +12,10 @@ let state = { month: null, handle: 'all' };
 const charts = {};
 
 async function load() {
+  // Desktop app (Tauri): read reports straight from disk.
+  if (window.__TAURI__ && window.__TAURI__.core) {
+    try { return await window.__TAURI__.core.invoke('get_reports'); } catch (_) { /* fall through */ }
+  }
   for (const url of ['/api/reports', 'data.json']) {
     try {
       const r = await fetch(url, { cache: 'no-store' });
@@ -218,5 +222,5 @@ function render() {
   state.month = DATA.months[DATA.months.length - 1].month;
   controls(); render();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && !window.__TAURI__) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
