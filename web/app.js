@@ -523,7 +523,7 @@ function linkedin() {
   $('#li-posts-sec').hidden = !posts.length;
   $('#li-posts').replaceChildren(...posts.slice(0, 8).map((p) => {
     const el = document.createElement('div'); el.className = 'post';
-    el.append(Object.assign(document.createElement('span'), { className: 'tag Post', textContent: p.published || 'Post' }));
+    el.append(Object.assign(document.createElement('span'), { className: 'tag ' + (p.type === 'Video' ? 'Reel' : 'Post'), textContent: (p.type ? p.type + ' · ' : '') + (p.published || '') }));
     const nums = document.createElement('div'); nums.className = 'nums';
     const rate = p.impressions ? ((p.engagements || 0) / p.impressions * 100).toFixed(1) + '%' : '—';
     for (const [k, val] of [['Impressions', n(num0(p.impressions))], ['Engagements', n(num0(p.engagements))], ['Rate', rate]]) {

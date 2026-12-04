@@ -107,7 +107,8 @@ fn parse_export(path: &Path) -> Result<Value> {
     let eng = sheet(&mut wb, "ENGAGEMENT").unwrap_or_default();
     let top = sheet(&mut wb, "TOP POSTS").unwrap_or_default();
     let fol = sheet(&mut wb, "FOLLOWERS").unwrap_or_default();
-    let demo = sheet(&mut wb, "DEMOGRAPHICS").unwrap_or_default();
+    let demo = sheet(&mut wb, "AUDIENCE DEMOGRAPHICS").or_else(|| sheet(&mut wb, "DEMOGRAPHICS")).unwrap_or_default();
+    let recent = sheet(&mut wb, "RECENT POSTS").unwrap_or_default();
     if disc.is_empty() && eng.is_empty() {
         bail!("{} doesn't look like a LinkedIn analytics export (no DISCOVERY / ENGAGEMENT sheets)", path.display());
     }
@@ -160,13 +161,30 @@ fn parse_export(path: &Path) -> Result<Value> {
             }
         }
     }
+    // per-post detail sheet (newer exports): type, reach, reactions, comments, reposts, saves…
+    let recent_posts: Vec<Value> = table(&recent, &["Post URL", "Impressions"]).into_iter().filter(|r| r.get("post url").is_some_and(|u| u.starts_with("http"))).map(|r| {
+        let g = |k: &str| r.get(k).cloned().unwrap_or_default();
+        let nf = |k: &str| num(&g(k)).unwrap_or(0.0);
+        let eng = nf("reactions") + nf("comments") + nf("reposts") + nf("saves") + nf("sends");
+        json!({"url": g("post url"), "published": date(&g("post publish date")).map(|d| d.format("%Y-%m-%d").to_string()),
+               "type": g("post type"), "impressions": nf("impressions"), "members_reached": nf("members reached"),
+               "views": nf("views"), "watch_time": g("watch time"), "avg_watch_time": g("avg watch time"),
+               "reactions": nf("reactions"), "comments": nf("comments"), "reposts": nf("reposts"), "saves": nf("saves"),
+               "sends": nf("sends"), "followers_gained": nf("followers gained"), "profile_viewers": nf("profile viewers"),
+               "engagements": eng})
+    }).collect();
+    for rp in &recent_posts {
+        if let Some(e) = posts.get_mut(rp["url"].as_str().unwrap_or_default()) {
+            for k in ["type", "members_reached", "reactions", "comments", "reposts", "saves", "followers_gained"] { e.insert(k.into(), rp[k].clone()); }
+        }
+    }
     let mut top_posts: Vec<Value> = posts.into_values().map(Value::Object).collect();
     top_posts.sort_by(|a, b| b["impressions"].as_f64().unwrap_or(0.0).total_cmp(&a["impressions"].as_f64().unwrap_or(0.0)));
 
     let demographics: Vec<Value> = table(&demo, &["Top Demographics", "Value"]).into_iter().map(|r| json!({
         "category": r.get("top demographics").cloned().unwrap_or_default(),
         "value": r.get("value").cloned().unwrap_or_default(),
-        "pct": r.get("percentage").and_then(|p| num(p)).map(|p| if p <= 1.0 { p * 100.0 } else { p }),
+        "pct": r.get("percentage").and_then(|p| num(p).map(|x| if !p.contains('%') && x <= 1.0 { x * 100.0 } else { x })),
     })).collect();
 
     let impressions = kv(&disc, "Impressions").and_then(|v| num(&v)).unwrap_or_else(|| sum("impressions"));
@@ -185,7 +203,7 @@ fn parse_export(path: &Path) -> Result<Value> {
             "new_followers": sum("new_followers"),
             "followers": kv(&fol, "Total followers").and_then(|v| num(&v)),
         },
-        "daily": daily, "top_posts": top_posts, "demographics": demographics,
+        "daily": daily, "top_posts": top_posts, "recent_posts": recent_posts, "demographics": demographics,
     }))
 }
 
