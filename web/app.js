@@ -36,7 +36,8 @@ const engRate = (a) => (a.totals.reach ? a.totals.total_interactions / a.totals.
 const isReel = (p) => p.media_product_type === 'REELS';
 const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
 const reach = (p) => (p.insights && p.insights.reach) || 0;
-const label = (ym) => new Date(ym + '-01T00:00:00Z').toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const THIS_MONTH = (() => { const d = new Date(Date.now() + 330 * 60000); return d.toISOString().slice(0, 7); })();
+const label = (ym) => new Date(ym + '-01T00:00:00Z').toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }) + (ym === THIS_MONTH ? ' (so far)' : '');
 
 function sum(accts, f) { return accts.reduce((s, a) => s + (f(a) || 0), 0); }
 
@@ -375,6 +376,35 @@ function analyseSetup() {
   };
 }
 
+async function updateNow(auto) {
+  const btn = $('#update'); if (btn.disabled) return;
+  btn.disabled = true; const old = btn.textContent; btn.textContent = '↻ Updating…';
+  let log = '';
+  try {
+    if (TAURI()) log = await TAURI().invoke('update_now');
+    else { const r = await fetch('/api/update', { method: 'POST' }); log = (await r.json()).log; }
+  } catch (e) { log = '✗ ' + (e.message || e); }
+  DATA = await load(); DATA.months.sort((a, b) => a.month.localeCompare(b.month));
+  YT = await loadYT(); LI = await loadLI();
+  if (DATA.months.length) { state.month = DATA.months[DATA.months.length - 1].month; controls(); }
+  ytMonth = null; liMonth = null; showPage(page);
+  btn.disabled = false; btn.textContent = old;
+  const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status');
+  const head = document.createElement('div'); head.className = 't-head';
+  const close = Object.assign(document.createElement('button'), { textContent: '✕', ariaLabel: 'Dismiss' });
+  close.onclick = () => el.remove();
+  head.append('↻ Updated ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), close);
+  el.append(head, Object.assign(document.createElement('div'), { textContent: log, style: 'white-space:pre-line' }));
+  $('#toasts').append(el); setTimeout(() => el.remove(), auto ? 8000 : 20000);
+}
+function updateSetup() {
+  $('#update').onclick = () => updateNow(false);
+  // auto-refresh when this month's data is missing or older than 6 hours (desktop app / local server only)
+  const cur = DATA.months.find((m) => m.month === THIS_MONTH);
+  const stale = !cur || !cur.as_of || Date.now() - new Date(cur.as_of).getTime() > 6 * 3600e3;
+  if (stale && (TAURI() || location.protocol === 'http:')) updateNow(true);
+}
+
 // ---------- YouTube ----------
 let YT = { configured: false, months: [] };
 let ytMonth = null;
@@ -611,7 +641,7 @@ function overview() {
   RECS = await loadRecs();
   YT = await loadYT();
   LI = await loadLI();
-  askSetup(); tipsSetup(); reportsMenu(); analyseSetup();
+  askSetup(); tipsSetup(); reportsMenu(); analyseSetup(); updateSetup();
   if (!DATA.months.length) {
     document.querySelector('.ig-body').innerHTML = '<div class="empty">No reports yet. Run <code>./target/release/igaudit monthly</code> first.</div>';
     showPage(location.hash.slice(1) || 'overview');

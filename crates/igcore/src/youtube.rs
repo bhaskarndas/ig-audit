@@ -155,6 +155,7 @@ pub async fn monthly(dir: &Path, ym: &str) -> Result<PathBuf> {
     let first = NaiveDate::parse_from_str(&format!("{ym}-01"), "%Y-%m-%d").context("month must be YYYY-MM")?;
     let next = first.checked_add_months(chrono::Months::new(1)).unwrap();
     let last = (next - Duration::days(1)).min(Utc::now().with_timezone(&ist()).date_naive() - Duration::days(1));
+    if last < first { bail!("no complete day yet this month (YouTube data lags about a day)"); }
     let (start, end) = (first.format("%Y-%m-%d").to_string(), last.format("%Y-%m-%d").to_string());
 
     let ch = yt.get("https://www.googleapis.com/youtube/v3/channels", &[("part", "snippet,statistics".into()), ("mine", "true".into())]).await?;

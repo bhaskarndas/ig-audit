@@ -14,6 +14,7 @@
 //!   igaudit linkedin-import          read LinkedIn analytics exports in imports/linkedin/
 //!   igaudit linkedin-login           one-time LinkedIn sign-in (needs an approved app)
 //!   igaudit linkedin [YYYY-MM]       LinkedIn month via API → reports/linkedin/YYYY-MM.json
+//!   igaudit update-now               month-to-date for all connected platforms
 //!   igaudit serve [--port 8000]      dashboard at http://localhost:8000
 //!   igaudit export                   write web/data.json for static hosting
 //!
@@ -58,6 +59,7 @@ async fn main() -> Result<()> {
             let ym = args.get(1).filter(|a| !a.starts_with('-')).cloned().unwrap_or_else(igcore::last_month);
             igcore::linkedin::monthly(&dir, &ym).await?;
         }
+        "update-now" => println!("{}", igcore::update_now(&dir).await),
         "csv" => igcore::csv(&dir)?,
         "run-monthly" => {
             println!("=== {} ===", chrono_now());
@@ -91,7 +93,7 @@ async fn main() -> Result<()> {
             println!("Wrote {} — upload the web/ folder to any static host.", out.display());
         }
         "serve" => serve(dir, flag(&args, "--port").and_then(|p| p.parse().ok()).unwrap_or(8000)).await?,
-        _ => println!("{}", include_str!("main.rs").lines().skip(2).take(18).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n")),
+        _ => println!("{}", include_str!("main.rs").lines().skip(2).take(19).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n")),
     }
     Ok(())
 }
@@ -130,6 +132,10 @@ async fn linkedin(State(d): State<Dir>) -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], igcore::linkedin::load(&d).to_string())
 }
 
+async fn update(State(d): State<Dir>) -> impl IntoResponse {
+    Json(json!({"log": igcore::update_now(&d).await}))
+}
+
 async fn analyse(State(d): State<Dir>) -> impl IntoResponse {
     Json(json!({"log": igcore::analyse_now(&d, 90).await}))
 }
@@ -141,6 +147,7 @@ async fn serve(dir: PathBuf, port: u16) -> Result<()> {
         .route("/api/recommendations", get(recommendations))
         .route("/api/ask", post(ask))
         .route("/api/analyse", post(analyse))
+        .route("/api/update", post(update))
         .route("/api/youtube", get(youtube))
         .route("/api/linkedin", get(linkedin))
         .with_state(Arc::new(dir))

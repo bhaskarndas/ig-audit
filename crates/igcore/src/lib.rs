@@ -189,6 +189,10 @@ fn is_reel(m: &Value) -> bool {
 
 // ---------------------------------------------------------------- monthly
 
+pub fn this_month() -> String {
+    Utc::now().with_timezone(&ist()).format("%Y-%m").to_string()
+}
+
 pub fn last_month() -> String {
     let today = Utc::now().with_timezone(&ist()).date_naive();
     let first = today.with_day(1).unwrap();
@@ -204,6 +208,8 @@ fn month_bounds(ym: &str) -> Result<(DateTime<FixedOffset>, DateTime<FixedOffset
     };
     let start = ist().from_local_datetime(&first.and_hms_opt(0, 0, 0).unwrap()).unwrap();
     let end = ist().from_local_datetime(&next.and_hms_opt(0, 0, 0).unwrap()).unwrap() - Duration::seconds(1);
+    // current month: stop at "now" (month to date)
+    let end = end.min(Utc::now().with_timezone(&ist()));
     Ok((start, end))
 }
 
@@ -298,8 +304,47 @@ pub async fn monthly(dir: &Path, ym: &str) -> Result<PathBuf> {
     }
     let out = dir.join("reports").join(format!("{ym}.json"));
     fs::create_dir_all(out.parent().unwrap())?;
-    fs::write(&out, serde_json::to_string_pretty(&json!({"month": ym, "accounts": accounts}))?)?;
+    let now = Utc::now().with_timezone(&ist());
+    fs::write(&out, serde_json::to_string_pretty(&json!({"month": ym, "accounts": accounts,
+        "as_of": now.to_rfc3339(), "partial": ym == this_month()}))?)?;
     Ok(out)
+}
+
+/// "Update now": month-to-date for every connected platform (plus last month if it's missing).
+pub async fn update_now(dir: &Path) -> String {
+    let mut log = vec![];
+    let (cur, prev) = (this_month(), last_month());
+    let mut months = vec![cur.clone()];
+    if !dir.join("reports").join(format!("{prev}.json")).exists() { months.insert(0, prev.clone()); }
+    for ym in &months {
+        match monthly(dir, ym).await {
+            Ok(_) => log.push(format!("✓ Instagram {ym}{}", if *ym == cur { " (to date)" } else { "" })),
+            Err(e) => log.push(format!("✗ Instagram {ym}: {e}")),
+        }
+    }
+    if let Err(e) = csv(dir) { log.push(format!("• CSV not rebuilt: {e}")); }
+    if youtube::configured(dir) {
+        let mut yms = vec![cur.clone()];
+        if !dir.join("reports").join("youtube").join(format!("{prev}.json")).exists() { yms.insert(0, prev.clone()); }
+        for ym in &yms {
+            match youtube::monthly(dir, ym).await {
+                Ok(_) => log.push(format!("✓ YouTube {ym}")),
+                Err(e) => log.push(format!("• YouTube {ym}: {e}")),
+            }
+        }
+    }
+    if linkedin::configured(dir) {
+        match linkedin::monthly(dir, &cur).await {
+            Ok(()) => log.push(format!("✓ LinkedIn {cur}")),
+            Err(e) => log.push(format!("• LinkedIn {cur}: {e}")),
+        }
+    } else {
+        match linkedin::import(dir) {
+            Ok(v) => log.push(format!("✓ LinkedIn: {} export(s) imported (month-to-date needs a fresh export until the API is approved)", v.len())),
+            Err(_) => log.push("• LinkedIn: no new export (until the API is approved, month-to-date comes from an export)".into()),
+        }
+    }
+    log.join("\n")
 }
 
 // ---------------------------------------------------------------- refresh tokens
