@@ -49,10 +49,36 @@ async fn analyse() -> String {
     igcore::analyse_now(&dir(), 90).await
 }
 
+#[tauri::command]
+fn studio_info() -> Value {
+    igcore::studio::info()
+}
+
+#[tauri::command]
+fn studio_tool(tool: String, input: Value) -> Value {
+    igcore::studio::tool(&tool, &input)
+}
+
+#[tauri::command]
+fn studio_check(draft: String) -> Value {
+    igcore::studio::check(&draft)
+}
+
+#[tauri::command]
+async fn studio_write(writer: String, handle: Option<String>, brief: String) -> Result<Value, String> {
+    igcore::studio::write(&dir(), &writer, handle.as_deref(), &brief).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn studio_voice(text: String) -> Result<(), String> {
+    igcore::studio::save_voice(&text).map_err(|e| e.to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_reports, get_recommendations, ask, analyse, get_youtube, get_linkedin, update_now])
+        .invoke_handler(tauri::generate_handler![get_reports, get_recommendations, ask, analyse, get_youtube, get_linkedin, update_now,
+            studio_info, studio_tool, studio_check, studio_write, studio_voice])
         .run(tauri::generate_context!())
         .expect("error while running Creator Pulse");
 }

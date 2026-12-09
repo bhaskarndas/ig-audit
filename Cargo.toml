@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/igcore", "crates/igaudit", "app"]
+members = ["crates/igcore", "crates/igaudit", "crates/igtools", "app"]
 
 [workspace.dependencies]
 anyhow = "1"
