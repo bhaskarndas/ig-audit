@@ -567,7 +567,7 @@ function linkedin() {
 }
 
 // ---------- pages ----------
-const PAGES = ['overview', 'instagram', 'youtube', 'linkedin'];
+const PAGES = ['overview', 'instagram', 'youtube', 'linkedin', 'studio'];
 let page = 'overview';
 function showPage(name) {
   page = PAGES.includes(name) ? name : 'overview';
@@ -579,6 +579,7 @@ function showPage(name) {
   if (page === 'overview') overview();
   if (page === 'youtube') youtube();
   if (page === 'linkedin') linkedin();
+  if (page === 'studio' && window.studioShow) window.studioShow();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));

@@ -38,6 +38,8 @@
   <a href="#instagram" data-page="instagram"><span class="ico">▣</span>Instagram</a>
   <a href="#youtube" data-page="youtube"><span class="ico">▶</span>YouTube</a>
   <a href="#linkedin" data-page="linkedin"><span class="ico">in</span>LinkedIn</a>
+  <div class="side-sep">Create</div>
+  <a href="#studio" data-page="studio"><span class="ico">✎</span>Studio</a>
   <div class="side-sep">Coming later</div>
   <span class="soon"><span class="ico">f</span>Facebook</span>
   <span class="soon"><span class="ico">𝕏</span>X</span>
@@ -177,6 +179,66 @@
     </ol>
   </section>
 </main>
+
+<main class="page" id="page-studio" hidden>
+  <div class="page-head">
+    <h2 class="page-title">Studio</h2>
+    <div class="seg" id="st-tabs" role="tablist" aria-label="Studio">
+      <button type="button" role="tab" data-tab="write" aria-selected="true">Write</button>
+      <button type="button" role="tab" data-tab="tools" aria-selected="false">Tools</button>
+      <button type="button" role="tab" data-tab="voice" aria-selected="false">Voice</button>
+    </div>
+  </div>
+
+  <section class="st-tab" id="st-write">
+    <p class="muted">Pick what to make. Claude writes it from your real numbers and your voice, then Creator Pulse scores the hooks and strips the AI tells offline.</p>
+    <div class="st-writers" id="st-writers" role="radiogroup" aria-label="What to make"></div>
+    <div class="card st-form">
+      <div class="st-row">
+        <label>Handle <select id="st-handle"></select></label>
+        <span class="muted" id="st-voice-note"></span>
+      </div>
+      <textarea id="st-brief" rows="4" placeholder="Your idea, or paste what Claude should work from (comments, a transcript, a post). Leave blank to let your data pick the topic."></textarea>
+      <div class="ask-row"><button class="btn" id="st-go" type="button">✦ Write</button><span class="muted" id="st-status"></span></div>
+    </div>
+    <div class="st-result" id="st-result" hidden>
+      <section class="card">
+        <div class="st-row"><h2 id="st-out-title">Draft</h2>
+          <div class="controls">
+            <button class="btn ghost" id="st-use-clean" type="button">Use cleaned text</button>
+            <button class="btn ghost" id="st-recheck" type="button">Re-check</button>
+            <button class="btn ghost" id="st-copy" type="button">Copy</button>
+          </div></div>
+        <textarea id="st-draft" class="st-out" rows="18" spellcheck="true"></textarea>
+      </section>
+      <div class="grid">
+        <section class="card"><h2>Hooks, scored</h2><div id="st-hooks"></div></section>
+        <section class="card"><h2>AI check</h2><div id="st-polish"></div></section>
+      </div>
+    </div>
+  </section>
+
+  <section class="st-tab" id="st-tools" hidden>
+    <p class="muted">Offline checks, instant, nothing leaves your Mac.</p>
+    <div class="seg" id="st-toolpick" role="tablist" aria-label="Tool"></div>
+    <div class="card st-form">
+      <p class="muted" id="st-tool-help"></p>
+      <textarea id="st-tool-in" rows="8"></textarea>
+      <div class="st-row" id="st-tool-opts"></div>
+      <div class="ask-row"><button class="btn" id="st-tool-go" type="button">Run</button><span class="muted" id="st-tool-status"></span></div>
+    </div>
+    <div id="st-tool-out"></div>
+  </section>
+
+  <section class="st-tab" id="st-voice" hidden>
+    <div class="card st-form">
+      <h2>Your voice</h2>
+      <p class="muted">Every writer reads this. It's the same file the Claude Code skills use, so editing it here updates both. <span id="st-voice-path"></span></p>
+      <textarea id="st-voice-text" rows="22"></textarea>
+      <div class="ask-row"><button class="btn" id="st-voice-save" type="button">Save voice</button><span class="muted" id="st-voice-status"></span></div>
+    </div>
+  </section>
+</main>
 </div>
 </div>
 
@@ -198,5 +260,6 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script src="app.js"></script>
+<script src="studio.js"></script>
 </body>
 </html>

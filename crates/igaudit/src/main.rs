@@ -140,6 +140,33 @@ async fn analyse(State(d): State<Dir>) -> impl IntoResponse {
     Json(json!({"log": igcore::analyse_now(&d, 90).await}))
 }
 
+async fn studio(State(_): State<Dir>) -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "no-store")], igcore::studio::info().to_string())
+}
+
+async fn studio_tool(Json(body): Json<Value>) -> impl IntoResponse {
+    Json(igcore::studio::tool(body["tool"].as_str().unwrap_or_default(), &body["input"]))
+}
+
+async fn studio_check(Json(body): Json<Value>) -> impl IntoResponse {
+    Json(igcore::studio::check(body["draft"].as_str().unwrap_or_default()))
+}
+
+async fn studio_write(State(d): State<Dir>, Json(body): Json<Value>) -> impl IntoResponse {
+    let writer = body["writer"].as_str().unwrap_or_default();
+    match igcore::studio::write(&d, writer, body["handle"].as_str(), body["brief"].as_str().unwrap_or_default()).await {
+        Ok(v) => Json(v),
+        Err(e) => Json(json!({"error": e.to_string()})),
+    }
+}
+
+async fn studio_voice(Json(body): Json<Value>) -> impl IntoResponse {
+    match igcore::studio::save_voice(body["text"].as_str().unwrap_or_default()) {
+        Ok(()) => Json(json!({"ok": true})),
+        Err(e) => Json(json!({"error": e.to_string()})),
+    }
+}
+
 async fn serve(dir: PathBuf, port: u16) -> Result<()> {
     let web = dir.join("web");
     let app = Router::new()
@@ -150,6 +177,11 @@ async fn serve(dir: PathBuf, port: u16) -> Result<()> {
         .route("/api/update", post(update))
         .route("/api/youtube", get(youtube))
         .route("/api/linkedin", get(linkedin))
+        .route("/api/studio", get(studio))
+        .route("/api/studio/tool", post(studio_tool))
+        .route("/api/studio/check", post(studio_check))
+        .route("/api/studio/write", post(studio_write))
+        .route("/api/studio/voice", post(studio_voice))
         .with_state(Arc::new(dir))
         .fallback_service(ServeDir::new(web));
     let listener = tokio::net::TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], port))).await?;

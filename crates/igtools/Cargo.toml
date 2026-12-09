@@ -1,0 +1,19 @@
+[package]
+name = "igtools"
+version = "1.0.0"
+edition = "2021"
+description = "Offline Instagram writing tools (Rust port of instagram-agent-skill): hookscore, beats, humanize, detect, caption, swipe"
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "ig-tools"
+path = "src/main.rs"
+
+[dependencies]
+fancy-regex = "0.14"
+regex.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+clap = { version = "4", features = ["derive"] }
