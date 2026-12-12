@@ -233,8 +233,12 @@
   </section>
 
   <section class="st-tab" id="st-ai" hidden>
-    <p class="muted">Connect any AI with its key. Keys stay in <code>.env</code> on this Mac and are never shown again. The default AI runs Ask, Analyse now and the Studio writers; you can switch per draft.</p>
-    <div class="ai-grid" id="ai-grid"></div>
+    <p class="muted">Connect any AI: sign in where the provider offers it, paste an API key for the rest, or point at a model running on this Mac. Anything not listed? <b>Add your own</b> — any endpoint that speaks the OpenAI, Anthropic or Gemini API. Keys stay in <code>.env</code> on this Mac and are never shown again. The default AI runs Ask, Analyse now and the Studio writers; you can switch per draft.</p>
+    <div class="ai-bar">
+      <input id="ai-search" type="search" placeholder="Search AIs — e.g. Claude, Llama, Azure" aria-label="Search AIs">
+      <button class="btn" id="ai-add-open" type="button">＋ Add your own AI</button>
+    </div>
+    <div id="ai-grid"></div>
   </section>
 
   <section class="st-tab" id="st-voice" hidden>
@@ -261,6 +265,10 @@
 <dialog id="ai-dlg">
   <form method="dialog" class="ask-head"><h2 id="ai-title">Connect</h2><button class="x" aria-label="Close">✕</button></form>
   <p class="muted" id="ai-note"></p>
+  <div class="ai-signin" id="ai-signin-row" hidden>
+    <button class="btn" id="ai-signin" type="button">Sign in</button>
+    <span class="muted">Opens your browser; approve there and come back. Or paste a key below.</span>
+  </div>
   <label class="ai-field" id="ai-key-row">API key <input id="ai-key" type="password" autocomplete="off" placeholder="Paste your key"></label>
   <p class="muted" id="ai-key-help"></p>
   <label class="ai-field" id="ai-base-row">Endpoint URL <input id="ai-base" type="url" placeholder="https://…/v1"></label>
@@ -272,6 +280,21 @@
     <button class="btn ghost" id="ai-default" type="button">Make default</button>
     <button class="btn ghost danger" id="ai-remove" type="button">Disconnect</button>
   </div>
+</dialog>
+
+<dialog id="ai-add-dlg">
+  <form method="dialog" class="ask-head"><h2>Add your own AI</h2><button class="x" aria-label="Close">✕</button></form>
+  <p class="muted">For any AI not in the list — a company gateway, a new provider, a model server on your network. You need its endpoint URL and, usually, an API key.</p>
+  <label class="ai-field">Name <input id="ai-add-name" placeholder="e.g. Work gateway"></label>
+  <label class="ai-field">Endpoint URL <input id="ai-add-base" type="url" placeholder="https://api.example.com/v1"></label>
+  <label class="ai-field">API style <select id="ai-add-wire">
+    <option value="openai">OpenAI-compatible (/chat/completions) — most providers</option>
+    <option value="anthropic">Anthropic-compatible (/messages)</option>
+    <option value="gemini">Gemini-compatible (generateContent)</option>
+  </select></label>
+  <label class="ai-field">API key (optional) <input id="ai-add-key" type="password" autocomplete="off" placeholder="Leave blank if it needs none"></label>
+  <label class="ai-field">Auth header (optional) <input id="ai-add-header" placeholder="Default: Authorization: Bearer — or e.g. api-key"></label>
+  <div class="ask-row"><button class="btn" id="ai-add-go" type="button">Add &amp; load models</button><span class="muted" id="ai-add-status"></span></div>
 </dialog>
 
 <dialog id="analyse-dlg">

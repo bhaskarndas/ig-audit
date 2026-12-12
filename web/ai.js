@@ -24,22 +24,67 @@ async function aiSelect(sel) {
 }
 window.aiSelect = aiSelect;
 
+const AI_GROUPS = [
+  ['yours', 'Added by you'], ['cloud', 'Model makers'], ['gateway', 'Clouds & gateways — many models, one connection'], ['local', 'On this Mac — free & private'],
+];
+
+function aiCard(p) {
+  const el = document.createElement('div'); el.className = 'ai-card';
+  const h = document.createElement('h3');
+  h.append(p.name, Object.assign(document.createElement('span'), { className: 'status' + (p.connected ? ' on' : ''), textContent: p.default ? 'Default' : p.connected ? 'Connected' : 'Not connected' }));
+  el.append(h, Object.assign(document.createElement('div'), { className: 'muted', textContent: p.note }));
+  if (p.oauth && !p.connected) el.append(Object.assign(document.createElement('div'), { className: 'tag', textContent: 'Sign in — no key to copy' }));
+  if (p.connected) el.append(Object.assign(document.createElement('div'), { className: 'model', textContent: p.model ? 'Model: ' + p.model : 'Pick a model' }));
+  const b = Object.assign(document.createElement('button'), { className: 'btn' + (p.connected ? ' ghost' : ''), type: 'button', textContent: p.connected ? 'Manage' : p.oauth ? 'Sign in' : 'Connect' });
+  b.onclick = () => aiDialog(p);
+  el.append(b);
+  return el;
+}
+
 function aiCards() {
-  $('#ai-grid').replaceChildren(...AI.providers.map((p) => {
-    const el = document.createElement('div'); el.className = 'ai-card';
-    const h = document.createElement('h3');
-    h.append(p.name, Object.assign(document.createElement('span'), { className: 'status' + (p.connected ? ' on' : ''), textContent: p.default ? 'Default' : p.connected ? 'Connected' : 'Not connected' }));
-    el.append(h, Object.assign(document.createElement('div'), { className: 'muted', textContent: p.note }));
-    if (p.connected) el.append(Object.assign(document.createElement('div'), { className: 'model', textContent: p.model ? 'Model: ' + p.model : 'Pick a model' }));
-    const b = Object.assign(document.createElement('button'), { className: 'btn' + (p.connected ? ' ghost' : ''), type: 'button', textContent: p.connected ? 'Manage' : 'Connect' });
-    b.onclick = () => aiDialog(p);
-    el.append(b);
-    return el;
-  }));
+  const q = ($('#ai-search').value || '').trim().toLowerCase();
+  const match = (p) => !q || (p.name + ' ' + p.note + ' ' + p.id).toLowerCase().includes(q);
+  const out = [];
+  const on = AI.providers.filter((p) => p.connected && match(p));
+  if (on.length) out.push(['Connected', on]);
+  for (const [g, title] of AI_GROUPS) {
+    const ps = AI.providers.filter((p) => p.group === g && !p.connected && match(p));
+    if (ps.length) out.push([title, ps]);
+  }
+  const nodes = [];
+  for (const [title, ps] of out) {
+    nodes.push(Object.assign(document.createElement('h3'), { className: 'ai-group', textContent: title }));
+    const grid = Object.assign(document.createElement('div'), { className: 'ai-grid' });
+    grid.append(...ps.map(aiCard)); nodes.push(grid);
+  }
+  if (!nodes.length) nodes.push(Object.assign(document.createElement('p'), { className: 'muted', textContent: 'Not in the list — use “＋ Add your own AI” with its endpoint URL.' }));
+  $('#ai-grid').replaceChildren(...nodes);
 }
 window.aiCardsShow = async () => { await aiRefresh(); aiCards(); };
+document.addEventListener('DOMContentLoaded', () => {
+  $('#ai-search').addEventListener('input', aiCards);
+  $('#ai-add-open').onclick = aiAddDialog;
+});
 
-function aiDialog(p) {
+function aiAddDialog() {
+  const dlg = $('#ai-add-dlg');
+  for (const f of ['name', 'base', 'key', 'header']) $('#ai-add-' + f).value = '';
+  $('#ai-add-wire').value = 'openai'; $('#ai-add-status').textContent = '';
+  $('#ai-add-go').onclick = async () => {
+    $('#ai-add-status').textContent = 'Adding…';
+    try {
+      const j = await aiCall('add', { name: $('#ai-add-name').value, base: $('#ai-add-base').value, wire: $('#ai-add-wire').value,
+        key: $('#ai-add-key').value, header: $('#ai-add-header').value });
+      AI = j.status; aiCards(); aiSelect($('#st-provider'));
+      dlg.close();
+      const p = AI.providers.find((x) => x.id === j.id);
+      if (p) aiDialog(p, j);
+    } catch (e) { $('#ai-add-status').textContent = '✗ ' + (e.message || e); }
+  };
+  dlg.showModal(); $('#ai-add-name').focus();
+}
+
+function aiDialog(p, fresh) {
   const dlg = $('#ai-dlg');
   const busy = (t) => { $('#ai-status').textContent = t; };
   const after = async (status) => { if (status) AI = status; aiCards(); aiSelect($('#st-provider')); };
@@ -52,14 +97,44 @@ function aiDialog(p) {
     const a = Object.assign(document.createElement('a'), { href: '#', textContent: p.needs_key ? 'Get a key →' : 'Download →' });
     a.onclick = (e) => { e.preventDefault(); openLink(p.key_url); }; help.append(a);
   }
-  $('#ai-base-row').hidden = !p.editable_base; $('#ai-base').value = p.base || '';
+  $('#ai-base-row').hidden = !p.editable_base; $('#ai-base').value = p.base || ''; $('#ai-base').placeholder = p.base_hint || 'https://…/v1';
+  $('#ai-signin-row').hidden = !p.oauth;
+  $('#ai-signin').textContent = 'Sign in with ' + p.name;
+  let poll = null;
+  dlg.addEventListener('close', () => clearInterval(poll), { once: true });
+  $('#ai-signin').onclick = async () => {
+    busy('Opening your browser…');
+    try {
+      const { url } = await aiCall('signin', { id: p.id });
+      openLink(url);
+      busy('Waiting for you to approve in the browser…');
+      clearInterval(poll);
+      poll = setInterval(async () => {
+        try {
+          const j = await aiCall('signin_status');
+          if (j.state === 'waiting') return;
+          clearInterval(poll);
+          if (j.state === 'ok') {
+            await after(j.status); p = AI.providers.find((x) => x.id === p.id) || p;
+            busy('✓ Signed in · loading models…');
+            aiCall('models', { id: p.id }).then((m) => { fillModels(m.models); busy(`✓ Signed in · ${m.models.length} models — pick one below`); })
+              .catch((e) => { fillModels([]); busy('✓ Signed in · type a model name below (' + (e.message || e) + ')'); });
+          } else busy('✗ ' + j.state.replace(/^error: /, ''));
+        } catch (e) { clearInterval(poll); busy('✗ ' + (e.message || e)); }
+      }, 1500);
+    } catch (e) { busy('✗ ' + (e.message || e)); }
+  };
   busy(''); $('#ai-model-row').hidden = true; $('#ai-actions').hidden = !p.connected;
   const fillModels = (ms) => {
     $('#ai-models').replaceChildren(...ms.map((m) => new Option(m, m)));
     $('#ai-model').value = p.model || '';
     $('#ai-model-row').hidden = false; $('#ai-actions').hidden = false;
   };
-  if (p.connected) aiCall('models', { id: p.id }).then((j) => fillModels(j.models)).catch(() => fillModels([]));
+  if (fresh) {
+    fillModels(fresh.models || []);
+    busy(fresh.models_error ? '⚠ Added, but listing models failed: ' + fresh.models_error + ' — type a model name'
+      : `✓ Added · ${(fresh.models || []).length} models found — pick one below`);
+  } else if (p.connected) aiCall('models', { id: p.id }).then((j) => fillModels(j.models)).catch(() => fillModels([]));
   $('#ai-save').onclick = async () => {
     busy('Saving…');
     try {
@@ -78,6 +153,7 @@ function aiDialog(p) {
   };
   $('#ai-test').onclick = async () => { busy('Testing…'); try { busy((await aiCall('test', { id: p.id })).message); } catch (e) { busy('✗ ' + (e.message || e)); } };
   $('#ai-default').onclick = async () => { try { await after(await aiCall('default', { id: p.id })); busy('✓ Now the default AI'); } catch (e) { busy('✗ ' + (e.message || e)); } };
+  $('#ai-remove').textContent = p.custom ? 'Remove' : 'Disconnect';
   $('#ai-remove').onclick = async () => { try { await after(await aiCall('disconnect', { id: p.id })); dlg.close(); } catch (e) { busy('✗ ' + (e.message || e)); } };
   dlg.showModal();
 }

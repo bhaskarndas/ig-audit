@@ -165,6 +165,14 @@ details summary{cursor:pointer;color:var(--royal);font-weight:600;font-size:13px
 @media (max-width:600px){.st-table{font-size:13px}.st-writers{grid-template-columns:1fr 1fr}}
 
 /* AI connections */
+.ai-bar{display:flex;gap:10px;align-items:center;margin:12px 0 4px;flex-wrap:wrap}
+.ai-bar input{flex:1;min-width:220px;font:inherit;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.ai-group{margin:18px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.ai-signin{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.ai-field select{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.ai-card .tag{font-size:11px;color:var(--accent,#3b6cf6);font-weight:600}
+dialog#ai-add-dlg{width:min(560px,94vw);border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);color:var(--fg);padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog#ai-add-dlg::backdrop{background:rgba(11,19,32,.45)}
 .ai-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:12px 0 22px}
 .ai-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:6px;box-shadow:var(--shadow)}
 .ai-card h3{margin:0;font-size:15px;display:flex;justify-content:space-between;gap:8px;align-items:center}

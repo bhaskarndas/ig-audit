@@ -11,10 +11,7 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         {
-          "url": "https://claude.ai/*"
-        },
-        {
-          "url": "https://www.instagram.com/*"
+          "url": "https://*"
         }
       ]
     }
