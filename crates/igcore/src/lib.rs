@@ -12,6 +12,7 @@
 pub mod analyze;
 pub mod youtube;
 pub mod linkedin;
+pub mod ai;
 pub mod studio;
 
 use anyhow::{anyhow, bail, Context, Result};
@@ -573,22 +574,13 @@ fn context_for(dir: &Path, handle: Option<&str>) -> Value {
 }
 
 pub async fn ask(dir: &Path, question: &str, handle: Option<&str>) -> Result<String> {
-    let s = Settings::load(dir)?;
-    let key = s.get("ANTHROPIC_API_KEY").ok_or_else(|| anyhow!(
-        "Add ANTHROPIC_API_KEY=… to .env (console.anthropic.com → API keys) to use Ask."))?;
-    let model = s.get("ANTHROPIC_MODEL").unwrap_or("claude-sonnet-5-5");
+    ask_with(dir, question, handle, None).await.map(|(t, _)| t)
+}
+
+/// Ask with a chosen AI provider (None = the default connection). Returns (answer, "Provider · model").
+pub async fn ask_with(dir: &Path, question: &str, handle: Option<&str>, provider: Option<&str>) -> Result<(String, String)> {
     let ctx = context_for(dir, handle);
-    let body = json!({
-        "model": model, "max_tokens": 2000, "system": ADVISOR,
-        "messages": [{"role": "user", "content": format!("DATA (JSON):\n{ctx}\n\nQUESTION: {question}")}],
-    });
-    let v: Value = reqwest::Client::new().post("https://api.anthropic.com/v1/messages")
-        .header("x-api-key", key).header("anthropic-version", "2023-06-01")
-        .json(&body).send().await?.json().await?;
-    if let Some(e) = v.get("error") {
-        bail!("Claude API: {}", e["message"].as_str().unwrap_or("error"));
-    }
-    Ok(v["content"].as_array().into_iter().flatten().filter_map(|b| b["text"].as_str()).collect::<Vec<_>>().join("\n"))
+    ai::complete(dir, provider, ADVISOR, &format!("DATA (JSON):\n{ctx}\n\nQUESTION: {question}"), 2000).await
 }
 
 // ---------------------------------------------------------------- recommendations (Claude)
@@ -602,14 +594,9 @@ from the data. Use medians where one viral post skews means; say 'direction only
 
 /// Ask Claude to turn reports/deep/<user>.analysis.json into recommendations/<user>.json.
 pub async fn recommend(dir: &Path) -> Result<Vec<String>> {
-    let s = Settings::load(dir)?;
-    let key = s.get("ANTHROPIC_API_KEY").ok_or_else(|| anyhow!(
-        "Add ANTHROPIC_API_KEY=… to .env to generate recommendations automatically."))?.to_string();
-    let model = s.get("ANTHROPIC_MODEL").unwrap_or("claude-sonnet-5-5").to_string();
     let deep = dir.join("reports").join("deep");
     let out_dir = dir.join("recommendations");
     fs::create_dir_all(&out_dir)?;
-    let http = reqwest::Client::new();
     let mut done = vec![];
     for e in fs::read_dir(&deep)?.flatten() {
         let p = e.path();
@@ -626,15 +613,7 @@ pub async fn recommend(dir: &Path) -> Result<Vec<String>> {
                 }
             }
         }
-        let body = json!({"model": model, "max_tokens": 2500, "system": RECOMMENDER,
-            "messages": [{"role": "user", "content": format!("HANDLE: @{user}\nANALYSIS:\n{a}")}]});
-        let v: Value = http.post("https://api.anthropic.com/v1/messages")
-            .header("x-api-key", &key).header("anthropic-version", "2023-06-01")
-            .json(&body).send().await?.json().await?;
-        if let Some(err) = v.get("error") {
-            bail!("Claude API: {}", err["message"].as_str().unwrap_or("error"));
-        }
-        let text: String = v["content"].as_array().into_iter().flatten().filter_map(|b| b["text"].as_str()).collect();
+        let (text, who) = ai::complete(dir, None, RECOMMENDER, &format!("HANDLE: @{user}\nANALYSIS:\n{a}"), 2500).await?;
         let start = text.find('{').ok_or_else(|| anyhow!("no JSON in Claude's answer for @{user}"))?;
         let end = text.rfind('}').ok_or_else(|| anyhow!("no JSON in Claude's answer for @{user}"))?;
         let mut rec: Value = serde_json::from_str(&text[start..=end]).context("Claude's JSON didn't parse")?;
@@ -643,6 +622,7 @@ pub async fn recommend(dir: &Path) -> Result<Vec<String>> {
             if let Some(doc) = prev.get("doc") { rec["doc"] = doc.clone(); } // keep the link to the full written report
         }
         rec["handle"] = format!("@{user}").into();
+        rec["model"] = who.into();
         rec["generated_at"] = Utc::now().with_timezone(&ist()).to_rfc3339().into();
         fs::write(&path, serde_json::to_string_pretty(&rec)?)?;
         done.push(user);

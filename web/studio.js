@@ -99,7 +99,7 @@
     last = res;
     $('#st-result').hidden = false;
     const w = INFO.writers.find((x) => x.id === res.writer);
-    $('#st-out-title').textContent = `${w ? w.label : 'Draft'} · ${res.handle}`;
+    $('#st-out-title').textContent = `${w ? w.label : 'Draft'} · ${res.handle}` + (res.model ? ` · ${res.model}` : '');
     $('#st-draft').value = res.draft;
     showChecks(res);
   }
@@ -116,8 +116,8 @@
       const go = $('#st-go'); go.disabled = true;
       $('#st-status').textContent = 'Writing… (up to a minute)';
       try {
-        const res = await call('studio_write', { writer, handle: $('#st-handle').value, brief: $('#st-brief').value }, '/write',
-          { writer, handle: $('#st-handle').value, brief: $('#st-brief').value });
+        const args = { writer, handle: $('#st-handle').value, brief: $('#st-brief').value, provider: $('#st-provider').value };
+        const res = await call('studio_write', args, '/write', args);
         showResult(res);
         $('#st-status').textContent = '';
         $('#st-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -233,7 +233,8 @@
 
   function tabs(name) {
     for (const b of document.querySelectorAll('#st-tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
-    for (const t of ['write', 'tools', 'voice']) $('#st-' + t).hidden = t !== name;
+    for (const t of ['write', 'tools', 'voice', 'ai']) $('#st-' + t).hidden = t !== name;
+    if (name === 'ai' && window.aiCardsShow) window.aiCardsShow();
   }
 
   window.studioShow = async () => {
@@ -247,5 +248,6 @@
       writeSetup(); toolsSetup(); voiceSetup();
     }
     writersView(); toolsView();
+    if (window.aiSelect) window.aiSelect($('#st-provider'));
   };
 })();

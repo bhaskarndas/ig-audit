@@ -15,6 +15,7 @@
 //!   igaudit linkedin-login           one-time LinkedIn sign-in (needs an approved app)
 //!   igaudit linkedin [YYYY-MM]       LinkedIn month via API → reports/linkedin/YYYY-MM.json
 //!   igaudit update-now               month-to-date for all connected platforms
+//!   igaudit ai                       list AI connections (connect them in the app: Studio → AI)
 //!   igaudit serve [--port 8000]      dashboard at http://localhost:8000
 //!   igaudit export                   write web/data.json for static hosting
 //!
@@ -60,6 +61,13 @@ async fn main() -> Result<()> {
             igcore::linkedin::monthly(&dir, &ym).await?;
         }
         "update-now" => println!("{}", igcore::update_now(&dir).await),
+        "ai" => {
+            let st = igcore::ai::status(&dir);
+            for p in st["providers"].as_array().into_iter().flatten() {
+                println!("{} {:<28} {}{}", if p["connected"] == true { "✓" } else { "·" }, p["name"].as_str().unwrap_or(""),
+                    p["model"].as_str().unwrap_or(""), if p["default"] == true { "  (default)" } else { "" });
+            }
+        }
         "csv" => igcore::csv(&dir)?,
         "run-monthly" => {
             println!("=== {} ===", chrono_now());
@@ -93,7 +101,7 @@ async fn main() -> Result<()> {
             println!("Wrote {} — upload the web/ folder to any static host.", out.display());
         }
         "serve" => serve(dir, flag(&args, "--port").and_then(|p| p.parse().ok()).unwrap_or(8000)).await?,
-        _ => println!("{}", include_str!("main.rs").lines().skip(2).take(19).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n")),
+        _ => println!("{}", include_str!("main.rs").lines().skip(2).take(20).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n")),
     }
     Ok(())
 }
@@ -154,7 +162,15 @@ async fn studio_check(Json(body): Json<Value>) -> impl IntoResponse {
 
 async fn studio_write(State(d): State<Dir>, Json(body): Json<Value>) -> impl IntoResponse {
     let writer = body["writer"].as_str().unwrap_or_default();
-    match igcore::studio::write(&d, writer, body["handle"].as_str(), body["brief"].as_str().unwrap_or_default()).await {
+    let provider = body["provider"].as_str().filter(|p| !p.is_empty());
+    match igcore::studio::write_with(&d, writer, body["handle"].as_str(), body["brief"].as_str().unwrap_or_default(), provider).await {
+        Ok(v) => Json(v),
+        Err(e) => Json(json!({"error": e.to_string()})),
+    }
+}
+
+async fn ai(State(d): State<Dir>, axum::extract::Path(action): axum::extract::Path<String>, Json(body): Json<Value>) -> impl IntoResponse {
+    match igcore::ai::action(&d, &action, &body).await {
         Ok(v) => Json(v),
         Err(e) => Json(json!({"error": e.to_string()})),
     }
@@ -173,6 +189,7 @@ async fn serve(dir: PathBuf, port: u16) -> Result<()> {
         .route("/api/reports", get(reports))
         .route("/api/recommendations", get(recommendations))
         .route("/api/ask", post(ask))
+        .route("/api/ai/:action", post(ai))
         .route("/api/analyse", post(analyse))
         .route("/api/update", post(update))
         .route("/api/youtube", get(youtube))

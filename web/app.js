@@ -313,18 +313,15 @@ function askSetup() {
   $('#ask-chips').replaceChildren(...SUGGEST.map((q) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: q }); b.onclick = () => { $('#ask-q').value = q; }; return b; }));
   $('#ask-open').onclick = () => {
     $('#ask-scope').textContent = (single() ? 'About the selected handle' : 'About both handles') + ' · uses your saved reports, nothing else.';
-    dlg.showModal(); $('#ask-q').focus();
+    aiSelect($('#ask-ai')); dlg.showModal(); $('#ask-q').focus();
   };
   $('#ask-go').onclick = async () => {
     const q = $('#ask-q').value.trim(); if (!q) return;
     const go = $('#ask-go'); go.disabled = true; $('#ask-status').textContent = 'Thinking… (up to a minute)'; $('#ask-a').textContent = '';
     let text;
     try {
-      if (TAURI()) text = await TAURI().invoke('ask', { question: q, handle: state.handle });
-      else {
-        const r = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q, handle: state.handle }) });
-        const j = await r.json(); if (j.error) throw new Error(j.error); text = j.answer;
-      }
+      const j = await aiCall('ask', { question: q, handle: state.handle, provider: $('#ask-ai').value });
+      text = j.answer + '\n\n— ' + j.model;
     } catch (e) {
       text = 'Couldn\'t get an answer: ' + (e.message || e) + (location.protocol === 'https:' ? '\n(Ask works in the desktop app or the local server, not the hosted website.)' : '');
     }

@@ -27,7 +27,7 @@
       <button class="btn ghost" id="reports-btn" type="button" aria-expanded="false">📄 Reports</button>
       <div class="menu-list" id="reports-list" hidden></div>
     </div>
-    <button class="btn" id="ask-open" type="button">✦ Ask Claude</button>
+    <button class="btn" id="ask-open" type="button">✦ Ask AI</button>
     <button class="btn ghost" id="tips-toggle" type="button" aria-pressed="true">Tips on</button>
   </div>
 </header>
@@ -187,6 +187,7 @@
       <button type="button" role="tab" data-tab="write" aria-selected="true">Write</button>
       <button type="button" role="tab" data-tab="tools" aria-selected="false">Tools</button>
       <button type="button" role="tab" data-tab="voice" aria-selected="false">Voice</button>
+      <button type="button" role="tab" data-tab="ai" aria-selected="false">AI</button>
     </div>
   </div>
 
@@ -196,6 +197,7 @@
     <div class="card st-form">
       <div class="st-row">
         <label>Handle <select id="st-handle"></select></label>
+        <label>AI <select id="st-provider"></select></label>
         <span class="muted" id="st-voice-note"></span>
       </div>
       <textarea id="st-brief" rows="4" placeholder="Your idea, or paste what Claude should work from (comments, a transcript, a post). Leave blank to let your data pick the topic."></textarea>
@@ -230,6 +232,11 @@
     <div id="st-tool-out"></div>
   </section>
 
+  <section class="st-tab" id="st-ai" hidden>
+    <p class="muted">Connect any AI with its key. Keys stay in <code>.env</code> on this Mac and are never shown again. The default AI runs Ask, Analyse now and the Studio writers; you can switch per draft.</p>
+    <div class="ai-grid" id="ai-grid"></div>
+  </section>
+
   <section class="st-tab" id="st-voice" hidden>
     <div class="card st-form">
       <h2>Your voice</h2>
@@ -243,23 +250,40 @@
 </div>
 
 <dialog id="ask">
-  <form method="dialog" class="ask-head"><h2>Ask Claude about your social growth</h2><button class="x" aria-label="Close">✕</button></form>
+  <form method="dialog" class="ask-head"><h2>Ask AI about your social growth</h2><button class="x" aria-label="Close">✕</button></form>
   <p class="muted" id="ask-scope"></p>
   <div class="chips" id="ask-chips"></div>
   <textarea id="ask-q" rows="3" placeholder="e.g. Which of my hooks keep people watching, and what should I post this week?"></textarea>
-  <div class="ask-row"><button class="btn" id="ask-go" type="button">Ask</button><span class="muted" id="ask-status"></span></div>
+  <div class="ask-row"><button class="btn" id="ask-go" type="button">Ask</button><label class="muted">AI <select id="ask-ai"></select></label><span class="muted" id="ask-status"></span></div>
   <div class="answer" id="ask-a"></div>
+</dialog>
+
+<dialog id="ai-dlg">
+  <form method="dialog" class="ask-head"><h2 id="ai-title">Connect</h2><button class="x" aria-label="Close">✕</button></form>
+  <p class="muted" id="ai-note"></p>
+  <label class="ai-field" id="ai-key-row">API key <input id="ai-key" type="password" autocomplete="off" placeholder="Paste your key"></label>
+  <p class="muted" id="ai-key-help"></p>
+  <label class="ai-field" id="ai-base-row">Endpoint URL <input id="ai-base" type="url" placeholder="https://…/v1"></label>
+  <div class="ask-row"><button class="btn" id="ai-save" type="button">Save &amp; load models</button><span class="muted" id="ai-status"></span></div>
+  <label class="ai-field" id="ai-model-row" hidden>Model <input id="ai-model" list="ai-models" placeholder="Pick from the list or type a model name"><datalist id="ai-models"></datalist></label>
+  <div class="ask-row" id="ai-actions" hidden>
+    <button class="btn" id="ai-use" type="button">Use this model</button>
+    <button class="btn ghost" id="ai-test" type="button">Test</button>
+    <button class="btn ghost" id="ai-default" type="button">Make default</button>
+    <button class="btn ghost danger" id="ai-remove" type="button">Disconnect</button>
+  </div>
 </dialog>
 
 <dialog id="analyse-dlg">
   <form method="dialog" class="ask-head"><h2>In-depth analysis</h2><button class="x" aria-label="Close">✕</button></form>
-  <p class="muted">Fetches the last 90 days of Instagram posts for both handles, computes every metric in Rust, then asks Claude for fresh recommendations. Takes 2–4 minutes.</p>
+  <p class="muted">Fetches the last 90 days of Instagram posts for both handles, computes every metric in Rust, then asks your default AI (Studio → AI) for fresh recommendations. Takes 2–4 minutes.</p>
   <pre class="answer" id="analyse-log"></pre>
   <div class="ask-row"><button class="btn" id="analyse-go" type="button">Start</button><span class="muted" id="analyse-status"></span></div>
 </dialog>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script src="app.js"></script>
+<script src="ai.js"></script>
 <script src="studio.js"></script>
 </body>
 </html>

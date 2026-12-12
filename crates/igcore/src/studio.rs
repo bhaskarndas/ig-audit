@@ -8,8 +8,8 @@
 //! The voice profile is shared with the Claude Code skills:
 //! `~/.claude/instagram/voice.md`.
 
-use super::{context_for, Settings};
-use anyhow::{anyhow, bail, Result};
+use super::context_for;
+use anyhow::{anyhow, Result};
 use serde_json::{json, Value};
 use std::{fs, path::{Path, PathBuf}};
 
@@ -113,10 +113,11 @@ pub fn check(draft: &str) -> Value {
 
 /// Run one writer for one handle ("all" or empty means every handle).
 pub async fn write(dir: &Path, id: &str, handle: Option<&str>, brief: &str) -> Result<Value> {
-    let s = Settings::load(dir)?;
-    let key = s.get("ANTHROPIC_API_KEY").ok_or_else(|| anyhow!(
-        "Add ANTHROPIC_API_KEY=… to .env (console.anthropic.com → API keys) to use the Studio writers."))?;
-    let model = s.get("ANTHROPIC_MODEL").unwrap_or("claude-sonnet-5-5");
+    write_with(dir, id, handle, brief, None).await
+}
+
+/// Same, on a chosen AI connection (None = the default one).
+pub async fn write_with(dir: &Path, id: &str, handle: Option<&str>, brief: &str, provider: Option<&str>) -> Result<Value> {
     let system = system_for(id)?;
     let voice = fs::read_to_string(voice_path()).unwrap_or_default();
     let who = handle.filter(|h| !h.is_empty() && *h != "all").map(|h| format!("@{h}")).unwrap_or_else(|| "all handles".into());
@@ -126,20 +127,12 @@ pub async fn write(dir: &Path, id: &str, handle: Option<&str>, brief: &str) -> R
         context_for(dir, handle.filter(|h| *h != "all")),
         if brief.trim().is_empty() { "Use the data to pick the best topic yourself." } else { brief.trim() },
     );
-    let body = json!({"model": model, "max_tokens": 4000, "system": system,
-        "messages": [{"role": "user", "content": user}]});
-    let v: Value = reqwest::Client::new().post("https://api.anthropic.com/v1/messages")
-        .header("x-api-key", key).header("anthropic-version", "2023-06-01")
-        .json(&body).send().await?.json().await?;
-    if let Some(e) = v.get("error") {
-        bail!("Claude API: {}", e["message"].as_str().unwrap_or("error"));
-    }
-    let draft: String = v["content"].as_array().into_iter().flatten()
-        .filter_map(|b| b["text"].as_str()).collect::<Vec<_>>().join("\n");
+    let (draft, model) = crate::ai::complete(dir, provider, &system, &user, 4000).await?;
     let mut out = check(&draft);
     out["draft"] = json!(draft);
     out["writer"] = json!(id);
     out["handle"] = json!(who);
+    out["model"] = json!(model);
     Ok(out)
 }
 

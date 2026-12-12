@@ -65,8 +65,13 @@ fn studio_check(draft: String) -> Value {
 }
 
 #[tauri::command]
-async fn studio_write(writer: String, handle: Option<String>, brief: String) -> Result<Value, String> {
-    igcore::studio::write(&dir(), &writer, handle.as_deref(), &brief).await.map_err(|e| e.to_string())
+async fn studio_write(writer: String, handle: Option<String>, brief: String, provider: Option<String>) -> Result<Value, String> {
+    igcore::studio::write_with(&dir(), &writer, handle.as_deref(), &brief, provider.as_deref().filter(|p| !p.is_empty())).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn ai(action: String, args: Value) -> Result<Value, String> {
+    igcore::ai::action(&dir(), &action, &args).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -78,7 +83,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![get_reports, get_recommendations, ask, analyse, get_youtube, get_linkedin, update_now,
-            studio_info, studio_tool, studio_check, studio_write, studio_voice])
+            studio_info, studio_tool, studio_check, studio_write, studio_voice, ai])
         .run(tauri::generate_context!())
         .expect("error while running Creator Pulse");
 }

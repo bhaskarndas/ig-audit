@@ -163,3 +163,17 @@ details summary{cursor:pointer;color:var(--royal);font-weight:600;font-size:13px
   .st-tag.v-weak,.st-tag.v-flagged,.st-tag.v-fail,.st-tag.v-fix{background:#3d1714}
 }
 @media (max-width:600px){.st-table{font-size:13px}.st-writers{grid-template-columns:1fr 1fr}}
+
+/* AI connections */
+.ai-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:12px 0 22px}
+.ai-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:6px;box-shadow:var(--shadow)}
+.ai-card h3{margin:0;font-size:15px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.ai-card .status{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--line);color:var(--muted);white-space:nowrap}
+.ai-card .status.on{background:#d9f2e6;color:var(--good)}
+.ai-card .model{font-size:12px;color:var(--muted);word-break:break-all}
+.ai-card button{align-self:flex-start;margin-top:auto}
+.ai-field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);margin-top:10px}
+.ai-field input{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%;box-sizing:border-box}
+.btn.danger{color:#c0392b}
+dialog#ai-dlg{width:min(560px,94vw);border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);color:var(--fg);padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog#ai-dlg::backdrop{background:rgba(11,19,32,.45)}
