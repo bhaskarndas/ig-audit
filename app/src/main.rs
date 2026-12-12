@@ -1,5 +1,5 @@
 //! Creator Pulse — desktop app for social growth analytics (Tauri). Instagram today; YouTube and LinkedIn next.
-//! Shows ../web and reads ~/python_work/ig-audit (or $IG_AUDIT_DIR) directly.
+//! Shows ../web and reads ~/rust_projects/creator-pulse (or $IG_AUDIT_DIR) directly.
 //! Ask sends your question + data to Claude when ANTHROPIC_API_KEY is in .env.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -10,7 +10,7 @@ fn dir() -> PathBuf {
     if std::env::var("IG_AUDIT_DIR").is_ok() {
         return igcore::repo_dir();
     }
-    PathBuf::from(std::env::var("HOME").unwrap_or_default()).join("python_work").join("ig-audit")
+    PathBuf::from(std::env::var("HOME").unwrap_or_default()).join("rust_projects").join("creator-pulse")
 }
 
 #[tauri::command]

@@ -32,7 +32,7 @@ pub fn ist() -> FixedOffset {
 // ---------------------------------------------------------------- paths & settings
 
 /// The ig-audit folder: $IG_AUDIT_DIR, else the nearest parent of the current folder holding
-/// `.env` or `reports/`, else ~/python_work/ig-audit.
+/// `.env` or `reports/`, else ~/rust_projects/creator-pulse.
 pub fn repo_dir() -> PathBuf {
     if let Ok(d) = env::var("IG_AUDIT_DIR") {
         return PathBuf::from(d);
@@ -47,7 +47,7 @@ pub fn repo_dir() -> PathBuf {
             }
         }
     }
-    PathBuf::from(env::var("HOME").unwrap_or_default()).join("python_work").join("ig-audit")
+    PathBuf::from(env::var("HOME").unwrap_or_default()).join("rust_projects").join("creator-pulse")
 }
 
 #[derive(Clone, Debug, Default)]
