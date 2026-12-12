@@ -7,6 +7,25 @@ const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v
 const COL = () => ({ navy: css('--navy'), royal: css('--royal'), sky: css('--sky'), muted: css('--muted'), line: css('--line') });
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+// ---------- theme (Settings → Appearance) ----------
+const DARK_Q = matchMedia('(prefers-color-scheme: dark)');
+function themePref() { try { return localStorage.getItem('cpTheme') || 'system'; } catch (_) { return 'system'; } }
+function applyTheme() {
+  const pref = themePref();
+  const dark = pref === 'dark' || (pref === 'system' && DARK_Q.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  for (const b of document.querySelectorAll('#theme-pick button')) b.setAttribute('aria-pressed', String(b.dataset.theme === pref));
+}
+applyTheme();
+function settingsSetup() {
+  $('#settings-open').onclick = () => { applyTheme(); $('#settings-dlg').showModal(); };
+  for (const b of document.querySelectorAll('#theme-pick button')) b.onclick = () => {
+    try { localStorage.setItem('cpTheme', b.dataset.theme); } catch (_) {}
+    applyTheme(); showPage(page, true);
+  };
+  DARK_Q.addEventListener('change', () => { if (themePref() === 'system') { applyTheme(); showPage(page, true); } });
+}
+
 let DATA = { months: [] };
 let RECS = [];
 let state = { month: null, handle: 'all' };
@@ -566,7 +585,7 @@ function linkedin() {
 // ---------- pages ----------
 const PAGES = ['overview', 'instagram', 'youtube', 'linkedin', 'studio'];
 let page = 'overview';
-function showPage(name) {
+function showPage(name, keepScroll) {
   page = PAGES.includes(name) ? name : 'overview';
   for (const p of PAGES) document.getElementById('page-' + p).hidden = p !== page;
   for (const a of document.querySelectorAll('.side a')) {
@@ -577,7 +596,7 @@ function showPage(name) {
   if (page === 'youtube') youtube();
   if (page === 'linkedin') linkedin();
   if (page === 'studio' && window.studioShow) window.studioShow();
-  window.scrollTo(0, 0);
+  if (!keepScroll) window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
 
@@ -639,7 +658,7 @@ function overview() {
   RECS = await loadRecs();
   YT = await loadYT();
   LI = await loadLI();
-  askSetup(); tipsSetup(); reportsMenu(); analyseSetup(); updateSetup();
+  settingsSetup(); askSetup(); tipsSetup(); reportsMenu(); analyseSetup(); updateSetup();
   if (!DATA.months.length) {
     document.querySelector('.ig-body').innerHTML = '<div class="empty">No reports yet. Run <code>./target/release/igaudit monthly</code> first.</div>';
     showPage(location.hash.slice(1) || 'overview');
@@ -648,6 +667,5 @@ function overview() {
   state.month = DATA.months[DATA.months.length - 1].month;
   controls();
   showPage(location.hash.slice(1) || 'overview');
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
   if ('serviceWorker' in navigator && !window.__TAURI__) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

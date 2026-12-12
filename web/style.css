@@ -3,9 +3,8 @@
   --navy:#1b3a6b; --royal:#2f6fde; --sky:#9cc3ff; --good:#1a8f5a; --bad:#c2413a;
   --radius:14px; --shadow:0 1px 2px rgba(15,27,45,.06),0 4px 16px rgba(15,27,45,.05);
 }
-@media (prefers-color-scheme: dark){
-  :root{--bg:#0b1320;--panel:#121c2e;--fg:#e8eef8;--muted:#93a3bb;--line:#22314a;--sky:#4a7bd0;}
-}
+:root{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b1320;--panel:#121c2e;--fg:#e8eef8;--muted:#93a3bb;--line:#22314a;--sky:#4a7bd0;}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 h1,h2{margin:0;font-weight:650}
@@ -157,11 +156,9 @@ dialog#analyse-dlg::backdrop{background:rgba(11,19,32,.45)}
 .st-feed{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;margin:6px 0}
 .card h3{margin:14px 0 4px;font-size:14px}
 details summary{cursor:pointer;color:var(--royal);font-weight:600;font-size:13px;margin-top:8px}
-@media (prefers-color-scheme: dark){
-  .st-tag.v-strong,.st-tag.v-pass,.st-tag.v-ready{background:#123d2a}
-  .st-tag.v-ok,.st-tag.v-review,.st-tag.v-warn{background:#3d2f10;color:#f0b429}
-  .st-tag.v-weak,.st-tag.v-flagged,.st-tag.v-fail,.st-tag.v-fix{background:#3d1714}
-}
+[data-theme=dark] .st-tag.v-strong,[data-theme=dark] .st-tag.v-pass,[data-theme=dark] .st-tag.v-ready{background:#123d2a}
+[data-theme=dark] .st-tag.v-ok,[data-theme=dark] .st-tag.v-review,[data-theme=dark] .st-tag.v-warn{background:#3d2f10;color:#f0b429}
+[data-theme=dark] .st-tag.v-weak,[data-theme=dark] .st-tag.v-flagged,[data-theme=dark] .st-tag.v-fail,[data-theme=dark] .st-tag.v-fix{background:#3d1714}
 @media (max-width:600px){.st-table{font-size:13px}.st-writers{grid-template-columns:1fr 1fr}}
 
 /* AI connections */
@@ -185,3 +182,15 @@ dialog#ai-add-dlg::backdrop{background:rgba(11,19,32,.45)}
 .btn.danger{color:#c0392b}
 dialog#ai-dlg{width:min(560px,94vw);border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);color:var(--fg);padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 dialog#ai-dlg::backdrop{background:rgba(11,19,32,.45)}
+[data-theme=dark] .platform .status.on,[data-theme=dark] .ai-card .status.on{background:#123d2a}
+
+/* Settings */
+dialog#settings-dlg{width:min(480px,94vw);border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);color:var(--fg);padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog#settings-dlg::backdrop{background:rgba(11,19,32,.45)}
+.set-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.set-row:first-of-type{border-top:0}
+.set-row b{display:block;font-size:14px}
+.theme-pick{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.theme-pick button{font:inherit;font-size:13px;border:0;background:var(--panel);color:var(--fg);padding:7px 12px;cursor:pointer}
+.theme-pick button+button{border-left:1px solid var(--line)}
+.theme-pick button[aria-pressed=true]{background:var(--navy);color:#fff}

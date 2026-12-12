@@ -29,6 +29,7 @@
     </div>
     <button class="btn" id="ask-open" type="button">✦ Ask AI</button>
     <button class="btn ghost" id="tips-toggle" type="button" aria-pressed="true">Tips on</button>
+    <button class="btn ghost" id="settings-open" type="button" aria-label="Settings" title="Settings">⚙ Settings</button>
   </div>
 </header>
 
@@ -295,6 +296,18 @@
   <label class="ai-field">API key (optional) <input id="ai-add-key" type="password" autocomplete="off" placeholder="Leave blank if it needs none"></label>
   <label class="ai-field">Auth header (optional) <input id="ai-add-header" placeholder="Default: Authorization: Bearer — or e.g. api-key"></label>
   <div class="ask-row"><button class="btn" id="ai-add-go" type="button">Add &amp; load models</button><span class="muted" id="ai-add-status"></span></div>
+</dialog>
+
+<dialog id="settings-dlg">
+  <form method="dialog" class="ask-head"><h2>Settings</h2><button class="x" aria-label="Close">✕</button></form>
+  <div class="set-row">
+    <div><b>Appearance</b><span class="muted">Light, dark, or follow your Mac.</span></div>
+    <div class="theme-pick" id="theme-pick" role="group" aria-label="Theme">
+      <button type="button" data-theme="light">☀ Light</button>
+      <button type="button" data-theme="dark">☾ Dark</button>
+      <button type="button" data-theme="system">System</button>
+    </div>
+  </div>
 </dialog>
 
 <dialog id="analyse-dlg">
