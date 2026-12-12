@@ -10,7 +10,7 @@ content plan for one of the handles that the `ig-audit` project tracks.
 
 ## Inputs
 
-- Repo on the Mac: `~/rust_projects/creator-pulse` (GitHub `bhaskarndas/ig-audit`).
+- Repo on the Mac: `~/rust_projects/creator-pulse` (GitHub `bhaskarndas/creator-pulse`).
 - Fresh data: the user runs `./target/release/igaudit deep` (Rust) in Terminal. The device shell cannot reach Instagram.
   It writes `reports/deep/<username>.json` and `reports/deep/<username>/thumbs/*.jpg`.
 - Monthly totals: `reports/YYYY-MM.json`. These are account-level reach and follows.
